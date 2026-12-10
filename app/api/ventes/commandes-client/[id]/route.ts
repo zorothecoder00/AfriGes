@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { avecStatutsSite } from "@/lib/siteAfrisimeCommandes";
 import { Prisma, PrioriteNotification } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { auditLog, notify, notifyRoles } from "@/lib/notifications";
@@ -95,7 +96,7 @@ async function genererBonSortiePourCommande(
  * - Actions : { action: "VISER" | "REJETER" | "ANNULER" | "CLOTURER" }
  * - Édition (lignes, notes, livraison) : tant que SOUMISE/EN_VALIDATION uniquement.
  */
-export async function PATCH(req: Request, { params }: Ctx) {
+async function patchCommandeClient(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     const commandeId = Number(id);
@@ -289,3 +290,6 @@ export async function PATCH(req: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
 }
+
+// Commandes du site AfriSime : statut renvoyé à la boutique en ligne après chaque changement.
+export const PATCH = avecStatutsSite(patchCommandeClient);

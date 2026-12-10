@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { avecStatutsSite } from "@/lib/siteAfrisimeCommandes";
 import { PrioriteNotification } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { auditLog, notify, notifyRoles } from "@/lib/notifications";
@@ -13,7 +14,7 @@ interface LigneConfirmation { produitId: number; quantiteLivree: number }
  * signature électronique officielle. Clôture la commande si conforme sans écart,
  * sinon ouvre un litige et notifie l'agent terrain / le service commercial.
  */
-export async function POST(req: Request, { params }: Ctx) {
+async function confirmerLivraison(req: Request, { params }: Ctx) {
   try {
     const { token } = await params;
     const br = await prisma.bonReception.findUnique({
@@ -105,3 +106,6 @@ export async function POST(req: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
 }
+
+// Commandes du site AfriSime : statut renvoyé à la boutique en ligne après chaque changement.
+export const POST = avecStatutsSite(confirmerLivraison);

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { synchroniserCatalogueSite } from "@/lib/siteAfrisime";
+import { envoyerStatutsSite } from "@/lib/siteAfrisimeCommandes";
 
 /**
  * GET /api/cron/site-afrisime/catalogue
- * Envoie prix et stock des produits au site public AfriSime (voir lib/siteAfrisime.ts).
+ * Envoie prix et stock des produits au site public AfriSime (voir lib/siteAfrisime.ts), et renvoie
+ * le statut des commandes web modifiées depuis 26 h (rattrapage d'un envoi manqué).
  *
  * Appelé par le cron (vercel.json). Sécurité : ?secret=CRON_SECRET.
  */
@@ -16,6 +18,7 @@ export async function GET(req: Request) {
 
   try {
     const resultat = await synchroniserCatalogueSite();
+    if (resultat.configure) await envoyerStatutsSite(new Date(Date.now() - 26 * 3600 * 1000));
     if (!resultat.configure) {
       return NextResponse.json({ success: true, message: "Synchro du site non configurée (SITE_AFRISIME_URL, SITE_AFRISIME_ERP_SECRET)." });
     }

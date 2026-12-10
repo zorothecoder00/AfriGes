@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { avecStatutsSite } from "@/lib/siteAfrisimeCommandes";
 import { PrioriteNotification, StatutBonSortie, TypeSortieStock } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getMagasinierSession } from "@/lib/authMagasinier";
@@ -54,7 +55,7 @@ export async function GET(_req: Request, { params }: Ctx) {
  * PATCH /api/magasinier/bons-sortie/[id]
  * Mettre à jour le statut d'un bon de sortie
  */
-export async function PATCH(req: Request, { params }: Ctx) {
+async function patchBonSortie(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     const bonId = Number(id);
@@ -416,3 +417,6 @@ export async function PATCH(req: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Erreur lors de la mise a jour" }, { status: 500 });
   }
 }
+
+// Commandes du site AfriSime : statut renvoyé à la boutique en ligne après chaque changement.
+export const PATCH = avecStatutsSite(patchBonSortie);
