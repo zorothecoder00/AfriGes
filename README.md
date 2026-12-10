@@ -469,6 +469,21 @@ sur le site : AfriGes n'envoie que le prix à l'unité et le stock.
 * **Idempotent** : la référence `WEB-…` est unique ; une commande renvoyée renvoie le bon existant.
 * Seules les commandes du **Togo (FCFA)** sont acceptées.
 
+## Import du catalogue AfriSime
+
+* **Page Catalogue › Import** (administrateurs) : colonne **Statut** facultative (Actif, En attente,
+  Suspendu, Masqué, Archivé) ; seul « Actif » est commercialisé (`actif = statut === ACTIF`). Sans
+  colonne Statut : comportement inchangé (Actif). Logique dans `lib/catalogueImportServer.ts`.
+* **`POST /api/integrations/site-afrisime/import-catalogue`** (Bearer `SITE_AFRISIME_ERP_SECRET`) : même
+  logique, avec garde-fous : création seule, statut imposé « En attente », noms déjà présents ignorés,
+  champs limités (nom, prix, description, famille, catégorie, unité de vente) ; `mode: "dry-run"` puis
+  `"apply"`. Auteur des créations : le premier super administrateur.
+* 294 produits du catalogue vendus au Togo ont été importés ainsi le 10 décembre 2026 (PRD-000026 à
+  PRD-000319), au statut « En attente », avec des **prix indicatifs estimés** à vérifier avant de les
+  passer « Actif ».
+* Un produit « En attente » est listé pour la correspondance du site (`?tous=1`), mais son prix n'est
+  pas envoyé au site et son stock y est envoyé à 0, tant qu'il n'est pas « Actif ».
+
 ## Statuts renvoyés au site
 
 | AfriGes | Site |
