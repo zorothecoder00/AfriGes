@@ -453,7 +453,7 @@ la `reference` du produit. L'équipe du site la choisit dans sa fiche produit gr
 | AfriGes → site | après chaque changement de statut, et rattrapage quotidien | `POST <site>/api/erp/order-status` |
 | Site → AfriGes | à l'affichage de l'écran « Liaisons » du site | `GET /api/integrations/site-afrisime/tableau-de-bord?jours=` (lecture seule) |
 
-Carton, gros, quantités min / max, prix pro, types de prix et prix du Bénin et du Ghana restent gérés
+Paliers de gros (par pièce, carton, sac…), quantités min / max, prix pro, types de prix et prix du Bénin et du Ghana restent gérés
 sur le site : AfriGes n'envoie que le prix à l'unité et le stock.
 
 ## Commandes web
@@ -464,7 +464,7 @@ sur le site : AfriGes n'envoie que le prix à l'unité et le stock.
 * **Agent** : `SITE_AFRISIME_AGENT_EMAIL`, sinon responsable puis RPV du point de vente, sinon un admin.
 * **Signature** : « Acceptation en ligne des CGV — <nom> », datée de la commande.
 * **Lignes** : produit retrouvé par sa référence ; sans référence connue, ligne hors catalogue
-  (`designationLibre`) à associer avant validation. Carton converti en unités ; prix payés sur le site,
+  (`designationLibre`) à associer avant validation. Unité de gros contenant plusieurs pièces (carton de 24…) convertie en pièces (`unitsPerPack`) ; prix payés sur le site,
   remise du code promo répartie sur les lignes ; livraison et paiement dans les notes.
 * **Idempotent** : la référence `WEB-…` est unique ; une commande renvoyée renvoie le bon existant.
 * Seules les commandes du **Togo (FCFA)** sont acceptées.

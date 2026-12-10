@@ -10,7 +10,7 @@
  *   - Signature client remplacée par l'acceptation en ligne des CGV.
  *   - Produits retrouvés par la « Réf. AfriGes » du format (code produit ou référence) ; un article
  *     sans référence connue arrive en ligne hors catalogue, à associer avant validation.
- *   - Carton : quantité convertie en unités (cartons × articles par carton).
+ *   - Gros par carton, sac… : quantité convertie en pièces (unités × pièces par unité, unitsPerPack).
  *   - Prix : ceux payés sur le site ; la remise (code promo) est répartie sur les lignes ;
  *     la livraison figure dans les notes.
  *
@@ -112,11 +112,11 @@ export async function recevoirCommandeSite(c: CommandeSite) {
 
   // Lignes en unités AfriGes, remise du site répartie au prorata
   const brutes = c.lines.map((l) => {
-    const parPaquet = l.mode === "carton" && Number(l.unitsPerPack) > 0 ? Number(l.unitsPerPack) : 1;
+    const parPaquet = Number(l.unitsPerPack) > 1 ? Number(l.unitsPerPack) : 1;
     const quantite = Number(l.quantity) * parPaquet;
     const montant = Number(l.unitPrice) * Number(l.quantity);
     const produit = produitPour(l.erpRef);
-    const libelle = `${l.name}${parPaquet > 1 ? ` (${l.quantity} carton(s) de ${parPaquet})` : ""} — ${l.sku}`;
+    const libelle = `${l.name}${parPaquet > 1 ? ` (${l.quantity} × ${parPaquet} pièces)` : ""} — ${l.sku}`;
     return { produitId: produit?.id ?? null, designationLibre: produit ? null : libelle.slice(0, 250), quantite, prixUnitaire: arrondi(montant / quantite), montant };
   });
   const sousTotal = brutes.reduce((s, l) => s + l.montant, 0);
