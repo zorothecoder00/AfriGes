@@ -27,7 +27,20 @@ export const COLONNES_IMPORT: ColonneImport[] = [
   { key: "marque",        label: "Marque",         exemple: "AfriBrand" },
   { key: "uniteVente",    label: "Unité de vente", exemple: "Sac", aliases: ["unite", "unite_vente"] },
   { key: "alerteStock",   label: "Seuil d'alerte", exemple: "10", aliases: ["seuil", "alerte", "alerte_stock"] },
+  { key: "statut",        label: "Statut",         exemple: "En attente", aliases: ["etat", "statut_produit"] },
 ];
+
+/** Statut lu dans la colonne Statut (Actif, En attente, Suspendu, Masqué, Archivé) ; null si vide ou inconnu. */
+export function parseStatut(v: string | null | undefined): "ACTIF" | "EN_ATTENTE" | "SUSPENDU" | "MASQUE" | "ARCHIVE" | null {
+  const s = (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!s) return null;
+  if (s === "actif" || s === "active") return "ACTIF";
+  if (s === "enattente" || s === "attente") return "EN_ATTENTE";
+  if (s === "suspendu") return "SUSPENDU";
+  if (s === "masque") return "MASQUE";
+  if (s === "archive") return "ARCHIVE";
+  return null;
+}
 
 /** Normalise un en-tête : minuscules, sans accents ni séparateurs. */
 export function normaliserEntete(s: string): string {

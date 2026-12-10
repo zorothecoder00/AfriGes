@@ -65,7 +65,8 @@ export async function construireCatalogueSite(pointDeVenteId: number): Promise<S
     const stock = enVente && s?.disponible ? Math.max(0, Math.floor(s.quantite)) : 0;
     const price = Math.round(Number(p.prixUnitaire));
     const base: Omit<SiteCatalogItem, "erpRef"> = { stock };
-    if (price > 0) base.price = price;
+    // Prix envoyé seulement pour un produit « Actif » : un produit « En attente » (prix à valider) n'en envoie pas.
+    if (price > 0 && enVente) base.price = price;
     const refs = new Set([p.codeProduit, p.reference].filter((r): r is string => !!r?.trim()).map((r) => r.trim().toUpperCase()));
     for (const erpRef of refs) items.push({ erpRef, ...base });
   }
@@ -114,7 +115,8 @@ export async function rechercherProduitsPourSite(q: string, limite = 20) {
   const pdv = await pointDeVenteBoutiqueEnLigne();
   const produits = await prisma.produit.findMany({
     where: {
-      actif: true,
+      // Actifs et « En attente » (à valider) : l'équipe du site peut déjà les relier ; le prix n'est repris que des actifs.
+      statut: { in: ["ACTIF", "EN_ATTENTE"] },
       ...(q ? {} : { OR: [{ codeProduit: { not: null } }, { reference: { not: null } }] }),
       ...(q ? { OR: [
         { nom: { contains: q, mode: "insensitive" } },
