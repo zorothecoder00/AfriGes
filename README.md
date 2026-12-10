@@ -72,7 +72,17 @@ NEXTAUTH_URL=http://localhost:3000
 UPLOADTHING_TOKEN=your_uploadthing_token
 UPLOADTHING_SECRET=your_uploadthing_secret
 UPLOADTHING_APP_ID=your_uploadthing_app_id
+
+# Liaison avec le site public AfriSime (voir « Intégration site AfriSime »)
+SITE_AFRISIME_URL=https://www.afrisimegroup.com
+SITE_AFRISIME_ERP_SECRET=cle_partagee_avec_le_site   # = ERP_WEBHOOK_SECRET et ERP_API_TOKEN du site
+SITE_AFRISIME_PDV_CODE=                               # facultatif : point de vente de la boutique en ligne (défaut : dépôt central)
+SITE_AFRISIME_AGENT_EMAIL=                            # facultatif : compte qui porte les commandes web
 ```
+
+Les valeurs de production sont sur Vercel ; une copie locale est dans `.env.integrations.local`
+(ignoré par git et **non chargé** automatiquement : ne pas le renommer en `.env.local`, sinon le
+serveur local enverrait des données au site en production).
    
 ## 4. Générer Prisma  
 
@@ -408,12 +418,72 @@ Gestion des fichiers avec [UploadThing](https://uploadthing.com).
 ```
 /api/cron/expirations
 /api/cron/fermeture-caisse
+/api/cron/site-afrisime/catalogue
 ```
 
 Ces endpoints automatisent :
 
 * les expirations
 * la fermeture des sessions de caisse
+* l'envoi au site AfriSime des prix et du stock (chaque jour à 5 h 15) et le rattrapage des statuts des commandes web
+
+La liste complète et les horaires sont dans `vercel.json` (sécurité : `?secret=CRON_SECRET`).
+
+---
+
+# Intégration site AfriSime
+
+Le site public AfriSime (boutique en ligne, Astro) et AfriGes ont chacun leur base ; ils échangent
+uniquement par API, avec une clé partagée (`SITE_AFRISIME_ERP_SECRET`, envoyée en
+`Authorization: Bearer …` dans les deux sens). Code : `lib/siteAfrisime.ts` (catalogue) et
+`lib/siteAfrisimeCommandes.ts` (commandes, statuts).
+
+## Correspondance des produits
+
+Chaque format vendu sur le site porte une **Réf. AfriGes** : le `codeProduit` (ex. `PRD-000001`) ou
+la `reference` du produit. L'équipe du site la choisit dans sa fiche produit grâce à la recherche
+`GET /api/integrations/site-afrisime/produits?q=`.
+
+## Flux
+
+| Sens | Quand | Quoi |
+|---|---|---|
+| AfriGes → site | chaque jour à 5 h 15 (cron) | `POST <site>/api/erp/catalog` : prix de vente à l'unité (`prixUnitaire`) et stock vendable du point de vente de la boutique en ligne (0 si `disponible` est faux ou le produit inactif), par référence |
+| Site → AfriGes | à la confirmation d'une commande du Togo | `POST /api/integrations/site-afrisime/commandes` : bon de commande client `WEB-<numéro du site>` |
+| AfriGes → site | après chaque changement de statut, et rattrapage quotidien | `POST <site>/api/erp/order-status` |
+| Site → AfriGes | à l'affichage de l'écran « Liaisons » du site | `GET /api/integrations/site-afrisime/tableau-de-bord?jours=` (lecture seule) |
+
+Carton, gros, quantités min / max, prix pro, types de prix et prix du Bénin et du Ghana restent gérés
+sur le site : AfriGes n'envoie que le prix à l'unité et le stock.
+
+## Commandes web
+
+* Statut **EN_VALIDATION** au point de vente de la boutique en ligne ; admins et RPV sont notifiés et
+  valident comme pour toute commande client, puis circuit habituel (bon de sortie, préparation, livraison).
+* **Client** retrouvé par les 8 derniers chiffres de son téléphone, sinon créé.
+* **Agent** : `SITE_AFRISIME_AGENT_EMAIL`, sinon responsable puis RPV du point de vente, sinon un admin.
+* **Signature** : « Acceptation en ligne des CGV — <nom> », datée de la commande.
+* **Lignes** : produit retrouvé par sa référence ; sans référence connue, ligne hors catalogue
+  (`designationLibre`) à associer avant validation. Carton converti en unités ; prix payés sur le site,
+  remise du code promo répartie sur les lignes ; livraison et paiement dans les notes.
+* **Idempotent** : la référence `WEB-…` est unique ; une commande renvoyée renvoie le bon existant.
+* Seules les commandes du **Togo (FCFA)** sont acceptées.
+
+## Statuts renvoyés au site
+
+| AfriGes | Site |
+|---|---|
+| VALIDEE | confirmee |
+| EN_PREPARATION | en-preparation |
+| LIVREE (bon de sortie validé) | expediee |
+| CLOTUREE (réception confirmée) | livree |
+| REJETEE, ANNULEE | annulee (avec le motif du rejet) |
+
+Les routes qui changent ces statuts (`PATCH /api/ventes/commandes-client/[id]`,
+`PATCH /api/magasinier/bons-sortie/[id]`, `POST /api/livraison/[token]/confirmer`) sont enveloppées
+par `avecStatutsSite` : après une réponse réussie, les bons `WEB-` modifiés sont renvoyés au site.
+Un nouveau point de changement de statut doit être enveloppé de la même façon (sinon le rattrapage
+quotidien du cron s'en charge).
 
 ---
 

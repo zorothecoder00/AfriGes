@@ -86,6 +86,12 @@ de reconstruire le contexte à chaque session. Voir aussi `README.md` (stack/API
   OU l'autre.
 - **Contrôle d'accès `proxy.ts`** : le middleware confine chaque gestionnaire mappé à son propre
   dashboard ; les portails partagés (ex. RIA) doivent être déclarés explicitement en `commonPaths`.
+- **Site public AfriSime (boutique en ligne)** : relié par API uniquement (bases séparées), clé
+  `SITE_AFRISIME_ERP_SECRET`. AfriGes fait foi pour le prix à l'unité et le stock (cron
+  `/api/cron/site-afrisime/catalogue`, `lib/siteAfrisime.ts`) ; les commandes web du Togo arrivent en
+  `CommandeClient` de référence `WEB-<numéro du site>` (`lib/siteAfrisimeCommandes.ts`), et leurs
+  changements de statut repartent vers le site via l'enveloppe `avecStatutsSite` des routes concernées.
+  Détails : README › « Intégration site AfriSime ».
 - **RBAC granulaire** : 6 actions (Lecture/Création/Modification/Validation/Export/Suppression
   logique) par rôle + override par utilisateur. Cœur + UI livrés ; **enforcement encore à brancher
   route par route** après migration.
