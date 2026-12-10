@@ -106,19 +106,23 @@ export function siteAfrisimeAutorise(req: Request) {
   return fourni.length === cle.length && timingSafeEqual(fourni, cle);
 }
 
-/** Recherche de produits pour le back-office du site (saisie de la « Réf. AfriGes » d'un format). */
+/**
+ * Recherche de produits pour le back-office du site (saisie de la « Réf. AfriGes » d'un format).
+ * q vide et limite élevée : tous les produits actifs (page « Correspondance AfriGes » du site).
+ */
 export async function rechercherProduitsPourSite(q: string, limite = 20) {
   const pdv = await pointDeVenteBoutiqueEnLigne();
   const produits = await prisma.produit.findMany({
     where: {
       actif: true,
-      OR: [
+      ...(q ? {} : { OR: [{ codeProduit: { not: null } }, { reference: { not: null } }] }),
+      ...(q ? { OR: [
         { nom: { contains: q, mode: "insensitive" } },
         { nomCommercial: { contains: q, mode: "insensitive" } },
         { codeProduit: { contains: q, mode: "insensitive" } },
         { reference: { contains: q, mode: "insensitive" } },
         { codeBarre: q },
-      ],
+      ] } : {}),
     },
     select: {
       id: true,
