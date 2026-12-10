@@ -4,8 +4,9 @@
  * AfriGes fait foi pour les prix et le stock. Chaque format de la boutique en ligne porte la
  * référence du produit AfriGes (colonne « Réf. AfriGes » de la fiche produit du site : codeProduit
  * « PRD-000001 » ou référence interne). Cette synchro envoie, pour chaque produit, son prix de
- * vente (Produit.prixUnitaire), son prix de gros (PrixProduit GROS actif, portée globale, FCFA) et
- * son stock vendable au point de vente qui sert la boutique en ligne.
+ * vente à l'unité (Produit.prixUnitaire) et son stock vendable au point de vente qui sert la
+ * boutique en ligne. Vente au carton et en gros, quantités min / max, prix pro et prix barrés
+ * sont propres au site et restent saisis par ses administrateurs.
  *
  * Variables d'environnement :
  *   SITE_AFRISIME_URL         adresse du site (ex. https://afrisime.com)
@@ -16,11 +17,12 @@
  * Les références inconnues du site (produits non vendus en ligne) sont simplement ignorées par lui.
  */
 
+import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
 
 const BATCH = 500; // maximum accepté par /api/erp/catalog du site
 
-export type SiteCatalogItem = { erpRef: string; price?: number; grosPrice?: number; stock: number };
+export type SiteCatalogItem = { erpRef: string; price?: number; stock: number };
 
 export function siteAfrisimeConfigured() {
   return !!(process.env.SITE_AFRISIME_URL && process.env.SITE_AFRISIME_ERP_SECRET);
@@ -36,7 +38,7 @@ export async function pointDeVenteBoutiqueEnLigne() {
   });
 }
 
-/** Prix, prix de gros et stock de chaque produit, sous chacune de ses références (code produit, référence). */
+/** Prix et stock de chaque produit, sous chacune de ses références (code produit, référence). */
 export async function construireCatalogueSite(pointDeVenteId: number): Promise<SiteCatalogItem[]> {
   const produits = await prisma.produit.findMany({
     where: { OR: [{ codeProduit: { not: null } }, { reference: { not: null } }] },
@@ -50,30 +52,11 @@ export async function construireCatalogueSite(pointDeVenteId: number): Promise<S
     },
   });
   const ids = produits.map((p) => p.id);
-  const [stocks, prixGros] = await Promise.all([
-    prisma.stockSite.findMany({
-      where: { pointDeVenteId, produitId: { in: ids } },
-      select: { produitId: true, quantite: true, disponible: true },
-    }),
-    prisma.prixProduit.findMany({
-      where: {
-        produitId: { in: ids },
-        type: "GROS",
-        portee: "GLOBAL",
-        devise: "XOF",
-        actif: true,
-        AND: [
-          { OR: [{ dateDebut: null }, { dateDebut: { lte: new Date() } }] },
-          { OR: [{ dateFin: null }, { dateFin: { gte: new Date() } }] },
-        ],
-      },
-      select: { produitId: true, montant: true },
-      orderBy: { updatedAt: "desc" },
-    }),
-  ]);
+  const stocks = await prisma.stockSite.findMany({
+    where: { pointDeVenteId, produitId: { in: ids } },
+    select: { produitId: true, quantite: true, disponible: true },
+  });
   const stockParProduit = new Map(stocks.map((s) => [s.produitId, s]));
-  const grosParProduit = new Map<number, number>();
-  for (const p of prixGros) if (!grosParProduit.has(p.produitId)) grosParProduit.set(p.produitId, Math.round(Number(p.montant)));
 
   const items: SiteCatalogItem[] = [];
   for (const p of produits) {
@@ -83,8 +66,6 @@ export async function construireCatalogueSite(pointDeVenteId: number): Promise<S
     const price = Math.round(Number(p.prixUnitaire));
     const base: Omit<SiteCatalogItem, "erpRef"> = { stock };
     if (price > 0) base.price = price;
-    const gros = grosParProduit.get(p.id);
-    if (gros && gros > 0) base.grosPrice = gros;
     const refs = new Set([p.codeProduit, p.reference].filter((r): r is string => !!r?.trim()).map((r) => r.trim().toUpperCase()));
     for (const erpRef of refs) items.push({ erpRef, ...base });
   }
@@ -114,4 +95,55 @@ export async function synchroniserCatalogueSite() {
     nonVendusEnLigne += data.unknown?.length ?? 0;
   }
   return { configure: true as const, pointDeVente: pdv.code, references: items.length, misAJour, nonVendusEnLigne };
+}
+
+/** Clé partagée avec le site (Authorization: Bearer <SITE_AFRISIME_ERP_SECRET>), comparée à temps constant. */
+export function siteAfrisimeAutorise(req: Request) {
+  const attendu = process.env.SITE_AFRISIME_ERP_SECRET;
+  if (!attendu) return false;
+  const fourni = Buffer.from(req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "");
+  const cle = Buffer.from(attendu);
+  return fourni.length === cle.length && timingSafeEqual(fourni, cle);
+}
+
+/** Recherche de produits pour le back-office du site (saisie de la « Réf. AfriGes » d'un format). */
+export async function rechercherProduitsPourSite(q: string, limite = 20) {
+  const pdv = await pointDeVenteBoutiqueEnLigne();
+  const produits = await prisma.produit.findMany({
+    where: {
+      actif: true,
+      OR: [
+        { nom: { contains: q, mode: "insensitive" } },
+        { nomCommercial: { contains: q, mode: "insensitive" } },
+        { codeProduit: { contains: q, mode: "insensitive" } },
+        { reference: { contains: q, mode: "insensitive" } },
+        { codeBarre: q },
+      ],
+    },
+    select: {
+      id: true,
+      codeProduit: true,
+      reference: true,
+      nom: true,
+      unite: true,
+      prixUnitaire: true,
+      statut: true,
+      stocks: { where: { pointDeVenteId: pdv?.id ?? -1 }, select: { quantite: true, disponible: true } },
+    },
+    orderBy: { nom: "asc" },
+    take: limite,
+  });
+  return produits.map((p) => {
+    const s = p.stocks[0];
+    return {
+      ref: (p.codeProduit ?? p.reference ?? "").toUpperCase(),
+      codeProduit: p.codeProduit,
+      reference: p.reference,
+      nom: p.nom,
+      unite: p.unite,
+      prix: Math.round(Number(p.prixUnitaire)),
+      statut: p.statut,
+      stock: s ? (s.disponible ? Math.max(0, Math.floor(s.quantite)) : 0) : null,
+    };
+  });
 }
