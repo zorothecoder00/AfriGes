@@ -1,0 +1,23 @@
+# Synchro du stock et des prix vers le site public AfriSime, chaque heure.
+# Le plan Vercel Hobby limite les tâches planifiées à une par jour (vercel.json) : GitHub Actions
+# appelle donc la même route toutes les heures, avec la clé partagée site <-> AfriGes.
+# Secret du dépôt requis : SITE_AFRISIME_ERP_SECRET (même valeur que sur Vercel).
+name: Synchro site AfriSime (stock et prix)
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Envoyer prix et stock au site
+        env:
+          KEY: ${{ secrets.SITE_AFRISIME_ERP_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 240 \
+            -H "Authorization: Bearer $KEY" \
+            https://afri-ges.vercel.app/api/cron/site-afrisime/catalogue

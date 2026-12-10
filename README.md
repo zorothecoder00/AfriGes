@@ -425,7 +425,7 @@ Ces endpoints automatisent :
 
 * les expirations
 * la fermeture des sessions de caisse
-* l'envoi au site AfriSime des prix et du stock (chaque jour à 5 h 15) et le rattrapage des statuts des commandes web
+* l'envoi au site AfriSime des prix et du stock (chaque heure via GitHub Actions, `.github/workflows/site-afrisime-sync.yml`, et chaque nuit via Vercel ; le plan Hobby limite Vercel à une tâche par jour) et le rattrapage des statuts des commandes web
 
 La liste complète et les horaires sont dans `vercel.json` (sécurité : `?secret=CRON_SECRET`).
 

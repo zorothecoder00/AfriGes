@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { synchroniserCatalogueSite } from "@/lib/siteAfrisime";
+import { siteAfrisimeAutorise, synchroniserCatalogueSite } from "@/lib/siteAfrisime";
 import { envoyerStatutsSite } from "@/lib/siteAfrisimeCommandes";
 
 /**
@@ -7,12 +7,14 @@ import { envoyerStatutsSite } from "@/lib/siteAfrisimeCommandes";
  * Envoie prix et stock des produits au site public AfriSime (voir lib/siteAfrisime.ts), et renvoie
  * le statut des commandes web modifiées depuis 26 h (rattrapage d'un envoi manqué).
  *
- * Appelé par le cron (vercel.json). Sécurité : ?secret=CRON_SECRET.
+ * Appelé chaque jour par le cron Vercel (vercel.json, ?secret=CRON_SECRET) et chaque heure par
+ * GitHub Actions (.github/workflows/site-afrisime-sync.yml, Authorization: Bearer
+ * SITE_AFRISIME_ERP_SECRET) : le plan Vercel Hobby n'autorise qu'une tâche planifiée par jour.
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const secret = searchParams.get("secret");
-  if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
+  if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET && !siteAfrisimeAutorise(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
