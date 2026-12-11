@@ -143,7 +143,7 @@ export default function MembresPage() {
         {/* Modal pour ajouter membre */}
         {modalOpen && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-lg relative">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-lg relative">
               <button
                 onClick={() => setModalOpen(false)}
                 className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 font-bold"

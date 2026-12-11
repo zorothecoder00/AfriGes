@@ -636,7 +636,7 @@ export default function JournauxPage() {
       {/* Modal pièces justificatives */}
       {piecesModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl flex flex-col max-h-[80vh]">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl flex flex-col max-h-[80dvh]">
             <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 flex-shrink-0">
               <div className="w-9 h-9 bg-violet-100 rounded-xl flex items-center justify-center">
                 <Paperclip size={18} className="text-violet-600" />

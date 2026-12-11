@@ -506,7 +506,7 @@ export default function AdminApprovisionnementsPage() {
       {/* ── Modal Approbation ──────────────────────────────────────────── */}
       {approModal && (
         <Portal><div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90dvh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                 <CheckCircle size={20} className="text-emerald-600" />
@@ -606,7 +606,7 @@ export default function AdminApprovisionnementsPage() {
       {/* ── Modal Rejet ────────────────────────────────────────────────── */}
       {rejetModal && (
         <Portal><div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                 <XCircle size={20} className="text-red-600" />
@@ -651,7 +651,7 @@ export default function AdminApprovisionnementsPage() {
       {/* ── Modal Validation (réception physique + mise en stock) ────────── */}
       {validerModal && (
         <Portal><div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90dvh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                 <PackageCheck size={20} className="text-blue-600" />
@@ -773,7 +773,7 @@ function FormCreerReception({ onClose, onDone }: { onClose: () => void; onDone: 
 
   return (
     <Portal><div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92vh] flex flex-col">
+      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
           <h3 className="font-bold text-slate-800">Nouvelle réception directe</h3>
           <button onClick={onClose}><X size={18} className="text-slate-400" /></button>

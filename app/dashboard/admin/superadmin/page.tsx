@@ -1306,7 +1306,7 @@ export default function SuperAdminPage() {
       {/* Modal détail utilisateur */}
       {modalUser === "detail" && selectedUser && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-slate-200 sticky top-0 bg-white">
               <h2 className="font-bold text-slate-800">Détail — {selectedUser.prenom} {selectedUser.nom}</h2>
               <button onClick={() => setModalUser(null)} className="p-2 text-slate-400 hover:text-slate-600 rounded-lg"><X size={18} /></button>
@@ -1370,7 +1370,7 @@ export default function SuperAdminPage() {
       {/* Modal reset password */}
       {modalUser === "reset" && selectedUser && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-slate-200">
               <h2 className="font-bold text-slate-800 flex items-center gap-2"><Key size={18} className="text-amber-500" />{t('sa_title_reset_pwd')}</h2>
               <button onClick={() => { setModalUser(null); setTempPwd(""); setMotifAction(""); }} className="p-2 text-slate-400 hover:text-slate-600 rounded-lg"><X size={18} /></button>
@@ -1417,7 +1417,7 @@ export default function SuperAdminPage() {
       {/* Modal confirmation suppression définitive */}
       {modalUser === "confirm_delete" && selectedUser && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-slate-200">
               <h2 className="font-bold text-red-700 flex items-center gap-2"><UserX size={18} />{t('sa_suppression_def_title')}</h2>
               <button onClick={() => setModalUser(null)} className="p-2 text-slate-400 hover:text-slate-600 rounded-lg"><X size={18} /></button>
@@ -1455,7 +1455,7 @@ export default function SuperAdminPage() {
       {/* Modal gestion permissions */}
       {modalUser === "permission" && selectedUser && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-slate-200">
               <h2 className="font-bold text-slate-800 flex items-center gap-2"><Shield size={18} className="text-violet-500" />{t('sa_permissions_prefix')} — {selectedUser.prenom} {selectedUser.nom}</h2>
               <button onClick={() => setModalUser("detail")} className="p-2 text-slate-400 hover:text-slate-600 rounded-lg"><X size={18} /></button>

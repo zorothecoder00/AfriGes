@@ -156,7 +156,7 @@ export default function ImportCataloguePage() {
                 <span className={resultat.resume.erreurs ? "text-rose-600" : "text-slate-400"}>{resultat.resume.erreurs} erreur(s)</span>
               </div>
             </div>
-            <div className="overflow-x-auto max-h-[55vh]">
+            <div className="overflow-x-auto max-h-[55dvh]">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-slate-400 text-xs uppercase sticky top-0">
                   <tr>

@@ -213,7 +213,7 @@ function ExecutionBonSortie({ bon, onClose, onConfirm }: {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl max-h-[92vh] flex flex-col">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
           <h3 className="font-bold text-slate-800">Exécuter la sortie <span className="font-mono text-sm text-slate-500">{bon.reference}</span></h3>
           <button onClick={onClose}><X size={18} className="text-slate-400" /></button>
@@ -262,7 +262,7 @@ function DetailBonSortie({ bon, onClose }: { bon: BonSortie; onClose: () => void
   );
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92vh] flex flex-col">
+      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-slate-800 font-mono">{bon.reference}</h3>
@@ -379,7 +379,7 @@ function FormBonSortie({ pdvs, onClose, onDone }: { pdvs: PDV[]; onClose: () => 
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92vh] flex flex-col">
+      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
           <h3 className="font-bold text-slate-800">Nouveau bon de sortie</h3>
           <button onClick={onClose}><X size={18} className="text-slate-400" /></button>

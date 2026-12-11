@@ -146,7 +146,7 @@ export default function ExercicesPage() {
 
       {assistantClotureId && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-bold text-slate-800 flex items-center gap-2">
                 <ListChecks size={18} className="text-emerald-600" /> Assistant de clôture
@@ -208,7 +208,7 @@ export default function ExercicesPage() {
 
       {ecartsChangeId && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-bold text-slate-800 flex items-center gap-2">
                 <ArrowLeftRight size={18} className="text-emerald-600" /> Écarts de change à la clôture

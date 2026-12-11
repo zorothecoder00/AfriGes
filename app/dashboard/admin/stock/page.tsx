@@ -596,7 +596,7 @@ export default function GestionStockPage() {
         {/* ══ MODAL — Ajout produit ════════════════════════════════════════ */}
         {modalOpen && (
           <Portal><div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md shadow-lg relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md shadow-lg relative max-h-[90dvh] overflow-y-auto">
               <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
                 <X size={20} />
               </button>
@@ -644,7 +644,7 @@ export default function GestionStockPage() {
         {/* ══ MODAL — Approvisionnement direct ════════════════════════════ */}
         {approModal && (
           <Portal><div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90dvh] overflow-y-auto">
               <button onClick={() => { setApproModal(false); resetApproForm(); }}
                 className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
                 <X size={20} />
@@ -785,7 +785,7 @@ export default function GestionStockPage() {
         {/* ══ MODAL — Transfert de stock ══════════════════════════════════ */}
         {transferModal && (
           <Portal><div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90dvh] overflow-y-auto">
               <button onClick={() => { setTransferModal(false); resetTransferForm(); }}
                 className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
                 <X size={20} />
@@ -891,7 +891,7 @@ export default function GestionStockPage() {
         {/* ══ MODAL — Suppression ══════════════════════════════════════════ */}
         {deleteId && (
           <Portal><div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-sm shadow-lg text-center max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-sm shadow-lg text-center max-h-[90dvh] overflow-y-auto">
               <h2 className="text-lg font-bold text-slate-800 mb-2">Supprimer ce produit ?</h2>
               <p className="text-slate-500 text-sm mb-6">Il ne doit pas avoir de ventes associées.</p>
               <div className="flex gap-3">
@@ -1432,7 +1432,7 @@ export default function GestionStockPage() {
       {/* ── Modal approbation anomalie ── */}
       {anomalieAdminModal && (
         <Portal><div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
             <div className="p-6 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${anomalieAdminModal.action === "APPROUVER" ? "bg-emerald-50" : "bg-red-50"}`}>
@@ -1544,7 +1544,7 @@ function BlocageStockModal({ stock, onClose, onDone }: {
 
   return (
     <Portal><div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl shadow-lg w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-lg w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
             <h2 className="font-semibold text-slate-900">Bloquer / Consigner</h2>

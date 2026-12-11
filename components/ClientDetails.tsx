@@ -379,7 +379,7 @@ export default function ClientDetails({
         {/* Modal suppression */}
         {showDeleteConfirm && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md shadow-lg max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md shadow-lg max-h-[90dvh] overflow-y-auto">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
                   <AlertTriangle className="w-6 h-6 text-red-600" />

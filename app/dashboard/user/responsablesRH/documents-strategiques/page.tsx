@@ -243,7 +243,7 @@ export default function DocumentsStrategiquesRHPage() {
         {/* Aperçu du contenu */}
         {preview && (
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setPreview(null)}>
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 shrink-0">
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-slate-800 truncate">{preview.titre}</h3>

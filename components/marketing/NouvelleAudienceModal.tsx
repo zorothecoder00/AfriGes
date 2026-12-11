@@ -50,7 +50,7 @@ export default function NouvelleAudienceModal({ onClose, onCreated }: { onClose:
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[160] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-xl shadow-xl flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-2xl w-full max-w-xl shadow-xl flex flex-col max-h-[90dvh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
           <h3 className="text-base font-bold text-slate-900">Nouvelle audience</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>

@@ -159,7 +159,7 @@ export default function PointagesPage() {
                       placeholder="Rechercher…"
                       className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-500" />
                   </div>
-                  <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-64 lg:max-h-[75vh] overflow-y-auto">
+                  <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-64 lg:max-h-[75dvh] overflow-y-auto">
                     {loadingCollabs ? (
                       <div className="flex justify-center py-8 text-slate-400"><RefreshCw className="w-5 h-5 animate-spin" /></div>
                     ) : (

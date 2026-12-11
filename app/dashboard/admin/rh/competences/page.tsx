@@ -330,7 +330,7 @@ export default function CompetencesPage() {
                   placeholder="Rechercher…"
                   className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-500" />
               </div>
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-80 xl:max-h-[70vh] overflow-y-auto">
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-h-80 xl:max-h-[70dvh] overflow-y-auto">
                 <div className="divide-y divide-slate-100">
                   {collabs.map((c) => {
                     const m = c.gestionnaire.member;
@@ -729,7 +729,7 @@ function AddCompetenceModal({ profilRHId, referentiel, onClose, onAdded }: {
 
   return (
     <div className="fixed inset-0 z-[130] bg-black/40 flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-200 flex-shrink-0">
           <h3 className="text-base sm:text-lg font-semibold text-slate-800">
@@ -881,7 +881,7 @@ function CompetenceModal({ initial, onClose, onSaved }: {
 
   return (
     <div className="fixed inset-0 z-[130] bg-black/40 flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-200 flex-shrink-0">
           <h3 className="text-base sm:text-lg font-semibold text-slate-800">

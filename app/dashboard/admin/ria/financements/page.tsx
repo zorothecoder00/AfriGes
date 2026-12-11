@@ -139,7 +139,7 @@ function CreateModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
       onClick={onClose}>
       <div className="min-h-screen flex items-start sm:items-center justify-center p-2 sm:p-4"
         onClick={(e) => e.stopPropagation()}>
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-2xl h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90vh] flex flex-col">
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-2xl h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90dvh] flex flex-col">
         <div className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 bg-white border-b border-slate-200">
           <h3 className="font-semibold text-slate-900">Nouveau financement client</h3>
           <button

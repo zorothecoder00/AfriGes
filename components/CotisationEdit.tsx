@@ -136,7 +136,7 @@ const CotisationEdit: React.FC<CotisationEditProps> = ({ cotisation, onClose, on
       className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] flex flex-col">
 
         {/* Accent bar */}
         <div className={`h-1 rounded-t-2xl flex-shrink-0 ${

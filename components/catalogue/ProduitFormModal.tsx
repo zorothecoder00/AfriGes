@@ -119,7 +119,7 @@ export default function ProduitFormModal({ produitId, refs, onClose, onSaved }:
 
   return (
     <Portal><div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4" onClick={() => !saving && onClose()}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 bg-white border-b border-gray-100 px-6 pt-4 z-10">
           <div className="flex items-center justify-between pb-3">
             <h3 className="font-bold text-gray-800 text-lg">{isEdit ? "Modifier le produit" : "Nouveau produit"}</h3>

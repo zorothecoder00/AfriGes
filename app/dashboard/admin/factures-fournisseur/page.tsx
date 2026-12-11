@@ -171,7 +171,7 @@ export default function AdminFacturesAchatPage() {
 
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-lg shadow-xl max-h-[90vh] flex flex-col">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-lg shadow-xl max-h-[90dvh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-700 shrink-0">
               <h3 className="font-bold text-slate-800 dark:text-slate-100">Nouvelle facture fournisseur</h3>
               <button onClick={() => { setShowCreate(false); resetForm(); }}><X size={18} className="text-slate-400" /></button>

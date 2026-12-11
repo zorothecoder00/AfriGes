@@ -658,7 +658,7 @@ export default function VentesPage() {
         ══════════════════════════════════════════════════════════════════ */}
         {venteModalOpen && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90dvh] overflow-y-auto">
               <button onClick={closeVenteModal}
                 className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg font-bold text-lg">
                 ×
@@ -1050,7 +1050,7 @@ export default function VentesPage() {
         ══════════════════════════════════════════════════════════════════ */}
         {packModalOpen && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-lg shadow-xl relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-lg shadow-xl relative max-h-[90dvh] overflow-y-auto">
               <button onClick={closePackModal}
                 className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg font-bold text-lg">
                 ×
@@ -1779,7 +1779,7 @@ export default function VentesPage() {
       {/* ── Modal Annuler Vente directe ── */}
       {annulVenteTarget && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[300] p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between p-5 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="bg-red-50 p-2.5 rounded-xl"><XCircle className="text-red-600 w-5 h-5" /></div>

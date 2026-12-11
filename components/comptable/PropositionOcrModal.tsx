@@ -101,7 +101,7 @@ export default function PropositionOcrModal({ proposition, onClose, onDone }:
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !busy && onClose()}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200">
           <div className="w-9 h-9 bg-violet-100 rounded-xl flex items-center justify-center"><Sparkles size={18} className="text-violet-600" /></div>
           <div className="flex-1">

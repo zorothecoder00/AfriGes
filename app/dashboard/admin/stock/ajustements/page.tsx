@@ -328,7 +328,7 @@ export default function AjustementsStockPage() {
           onClick={() => setRejectId(null)}
         >
           <div
-            className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 rounded-t-2xl">

@@ -193,7 +193,7 @@ function ModalAction({ financement, onClose, onSaved }: ModalActionProps) {
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-800">Nouvelle action</h2>

@@ -408,7 +408,7 @@ export default function GestionnairesPage() {
         {/* ══ MODAL — Ajout gestionnaire ═══════════════════════════════════ */}
         {modalOpen && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md shadow-lg relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-md shadow-lg relative max-h-[90dvh] overflow-y-auto">
               <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
                 <X size={20} />
               </button>
@@ -473,7 +473,7 @@ export default function GestionnairesPage() {
           const isChefAgence = ROLES_CHEF_AGENCE.has(affectModal.role);
           return (
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-              <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90vh] overflow-y-auto">
+              <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-lg shadow-xl relative max-h-[90dvh] overflow-y-auto">
                 <button onClick={() => setAffectModal(null)}
                   className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
                   <X size={20} />
@@ -637,7 +637,7 @@ export default function GestionnairesPage() {
         {/* ══ MODAL — Suppression ══════════════════════════════════════════ */}
         {deleteId && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-sm shadow-lg text-center max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-5 sm:p-8 w-full max-w-sm shadow-lg text-center max-h-[90dvh] overflow-y-auto">
               <h2 className="text-lg font-bold text-slate-800 mb-2">{t('text_confirm_delete')}</h2>
               <p className="text-slate-500 text-sm mb-6">{t('text_irreversible')}</p>
               <div className="flex gap-3">

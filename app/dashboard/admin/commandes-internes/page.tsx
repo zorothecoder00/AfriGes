@@ -132,7 +132,7 @@ function Contenu() {
 
       {rejet && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[210] p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
               <h4 className="font-bold text-slate-800 text-sm">Rejeter {rejet.reference}</h4>
               <button onClick={() => setRejet(null)}><X size={16} className="text-slate-400" /></button>

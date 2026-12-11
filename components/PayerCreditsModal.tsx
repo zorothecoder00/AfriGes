@@ -112,7 +112,7 @@ export default function PayerCreditsModal({
   return (
     <div className="fixed inset-0 z-[300] bg-black/40 backdrop-blur-sm overflow-y-auto">
       <div className="min-h-screen flex items-start sm:items-center justify-center p-2 sm:p-4">
-        <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-2xl h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90vh] flex flex-col">
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-2xl h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90dvh] flex flex-col">
           <div className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 bg-white border-b border-slate-100">
             <h3 className="flex items-center gap-2 font-bold text-slate-800 text-base sm:text-lg min-w-0"><CreditCard className="w-4 h-4 text-blue-600" /> 
               <span className="truncate">

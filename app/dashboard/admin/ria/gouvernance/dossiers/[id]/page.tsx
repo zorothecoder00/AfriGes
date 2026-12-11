@@ -137,7 +137,7 @@ function ActionModal({ def, dossier, onClose, onSubmit }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-100">
           <h2 className="font-semibold text-slate-800">{def.label}</h2>
         </div>

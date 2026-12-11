@@ -173,7 +173,7 @@ function FormAjusterDevis({ devis, onClose, onDone }: { devis: Devis; onClose: (
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[210] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-xl shadow-xl max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-2xl w-full max-w-xl shadow-xl max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
           <h4 className="font-bold text-slate-800 text-sm">Ajuster {devis.reference}</h4>
           <button onClick={onClose}><X size={16} className="text-slate-400" /></button>
@@ -272,7 +272,7 @@ function FormDevis({ onClose, onDone }: { onClose: () => void; onDone: () => voi
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92vh] flex flex-col">
+      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0"><h3 className="font-bold text-slate-800">Nouveau devis / proforma</h3><button onClick={onClose}><X size={18} className="text-slate-400" /></button></div>
         <div className="px-6 py-4 space-y-3 overflow-y-auto">
           <div>

@@ -61,7 +61,7 @@ export default function ApprovisionnerProduitModal({ produitId, produitNom, poin
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl p-8 w-full max-w-lg shadow-xl relative max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl p-8 w-full max-w-lg shadow-xl relative max-h-[90dvh] overflow-y-auto">
         <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
           <X size={20} />
         </button>

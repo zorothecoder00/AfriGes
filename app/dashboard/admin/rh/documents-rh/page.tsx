@@ -427,7 +427,7 @@ function PreviewModal({ doc, onClose }: { doc: DocRH; onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className={`p-2 rounded-lg ${cfg.color}`}><Icon className="w-4 h-4" /></div>
@@ -878,7 +878,7 @@ function CreateDocModal({ onClose, onCreated }: { onClose: () => void; onCreated
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <h2 className="font-semibold text-slate-900">Nouveau document (manuel)</h2>
           <button onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-lg"><X className="w-4 h-4" /></button>
@@ -947,7 +947,7 @@ function EditDocModal({ doc, onClose, onUpdated }: { doc: DocRH; onClose: () => 
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-200">
           <div className="min-w-0">
             <h2 className="font-semibold text-slate-900 truncate">{doc.titre}</h2>

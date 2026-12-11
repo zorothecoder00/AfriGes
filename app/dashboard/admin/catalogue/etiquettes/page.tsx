@@ -157,7 +157,7 @@ export default function EtiquettesPage() {
           ) : rows.length === 0 ? (
             <div className="py-16 text-center text-slate-400">Aucun produit.</div>
           ) : (
-            <div className="divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
+            <div className="divide-y divide-slate-50 max-h-[60dvh] overflow-y-auto">
               {rows.map((p) => {
                 const sel = selected.has(p.id);
                 return (

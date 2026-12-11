@@ -270,7 +270,7 @@ function AddMembreModal({ typeCommission, onClose, onDone }: {
   if (cred) {
     return (
       <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[130] p-4">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             <h2 className="font-semibold text-slate-800">Compte membre créé</h2>
@@ -306,7 +306,7 @@ function AddMembreModal({ typeCommission, onClose, onDone }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="font-semibold text-slate-800 flex items-center gap-2">
             <UserPlus className="w-4 h-4" /> Ajouter un membre
@@ -458,7 +458,7 @@ function AddObservationModal({ typeCommission, onClose, onDone }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="font-semibold text-slate-800 flex items-center gap-2">
             <MessageSquare className="w-4 h-4" /> Nouvelle observation
@@ -549,7 +549,7 @@ function ReunionModal({ typeEnum, initial, onClose, onDone }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="font-semibold text-slate-800 flex items-center gap-2">
             <Calendar className="w-4 h-4 text-blue-500" /> {isEdit ? "Modifier la réunion" : "Planifier une réunion"}
@@ -636,7 +636,7 @@ function ResolutionModal({ typeEnum, initial, membres, reunions, onClose, onDone
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="font-semibold text-slate-800 flex items-center gap-2">
             <Gavel className="w-4 h-4 text-emerald-500" /> {isEdit ? "Modifier la résolution" : "Nouvelle résolution"}
@@ -737,7 +737,7 @@ function PlanModal({ typeEnum, initial, membres, resolutions, onClose, onDone }:
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[130] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90dvh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="font-semibold text-slate-800 flex items-center gap-2">
             <ListChecks className="w-4 h-4 text-teal-500" /> {isEdit ? "Modifier le plan d'action" : "Nouveau plan d'action"}

@@ -772,7 +772,7 @@ function NouvelleDemandeModal({ onClose, onCreated }: { onClose: () => void; onC
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[95vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[95dvh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-200 flex-shrink-0">
           <div>
@@ -933,7 +933,7 @@ function RejetModal({ demandeId, onClose, onRejeted }: { demandeId: number; onCl
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[200] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-slate-800">Rejeter la demande</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
@@ -981,7 +981,7 @@ function AnnulerModal({ demande, onClose, onDone }: { demande: Demande; onClose:
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[200] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-slate-100 rounded-xl"><Ban className="w-5 h-5 text-slate-600" /></div>
           <h3 className="font-semibold text-slate-800">Annuler la demande ?</h3>
@@ -1046,7 +1046,7 @@ function AjusterSoldeModal({ profilRHId, type, nom, annee, currentSolde, onClose
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[200] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-slate-800">Ajuster le solde</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
@@ -1109,7 +1109,7 @@ function PolitiquesModal({ politiques, onClose }: { politiques: Politique[]; onC
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[200] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <h3 className="font-semibold text-slate-800">Politiques de congés</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>

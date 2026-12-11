@@ -155,7 +155,7 @@ export default function CompteCourantActions({
           <div
             className="min-h-screen flex items-start sm:items-center justify-center p-2 sm:p-4"
             onClick={(e) => e.stopPropagation()}>
-            <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90vh] flex flex-col">
+            <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90dvh] flex flex-col">
               <div className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 bg-white border-b border-slate-100">
                 <h3 className="font-bold text-slate-800 flex items-center gap-2"><Plus className="w-4 h-4 text-emerald-600" /> Faire un dépôt</h3>
                 <button onClick={() => setDepotOpen(false)} className="p-1.5 hover:bg-slate-100 rounded-lg"><X className="w-4 h-4 text-slate-500" /></button>
@@ -223,7 +223,7 @@ export default function CompteCourantActions({
           <div
             className="min-h-screen flex items-start sm:items-center justify-center p-2 sm:p-4"
             onClick={(e) => e.stopPropagation()}>
-            <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90vh] flex flex-col">
+            <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md h-[95dvh] sm:h-auto max-h-[95dvh] sm:max-h-[90dvh] flex flex-col">
               <div className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-4 bg-white border-b border-slate-100">
                 <h3 className="font-bold text-slate-800 flex items-center gap-2"><TrendingDown className="w-4 h-4 text-orange-600" /> Demander un retrait</h3>
                 <button onClick={() => setRetraitOpen(false)} className="p-1.5 hover:bg-slate-100 rounded-lg"><X className="w-4 h-4 text-slate-500" /></button>

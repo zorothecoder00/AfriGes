@@ -38,7 +38,7 @@ export default function Modal({
       /> 
 
       {/* Modal */}
-      <div className="relative bg-white w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl shadow-xl overflow-hidden animate-[slideUp_0.3s_ease-out]">
+      <div className="relative bg-white w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl shadow-xl overflow-hidden animate-[slideUp_0.3s_ease-out]">
 
         {/* Header */}
         {title && (

@@ -641,7 +641,7 @@ export default function GestionnaireDetails({ gestionnaireId }: GestionnaireDeta
     {/* ── Modal bulk assignment ─────────────────────────────────────────── */}
     {showBulkModal && (
       <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col max-h-[85vh]">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col max-h-[85dvh]">
 
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">

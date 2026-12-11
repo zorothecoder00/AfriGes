@@ -181,7 +181,7 @@ function TempPasswordModal({
   };
   return (
     <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="p-6 text-center space-y-4">
           <div className="w-14 h-14 mx-auto bg-green-50 rounded-2xl flex items-center justify-center">
             <KeyRound size={28} className="text-green-600" />
@@ -297,7 +297,7 @@ function CandidatureModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[130] flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between mb-4">
           <div>
             <h3 className="font-semibold text-slate-800">{cand.prenomCandidat} {cand.nomCandidat}</h3>
@@ -502,7 +502,7 @@ function CandidaturePipeline({ candidatures, posteId, onRefresh }: {
       {/* Modal ajout */}
       {showAdd && (
         <div className="fixed inset-0 bg-black/40 z-[130] flex items-center justify-center p-4" onClick={() => setShowAdd(false)}>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-semibold text-slate-800 mb-4">Nouvelle candidature</h3>
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
@@ -637,7 +637,7 @@ function DocGenModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[92dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <FileText size={16} className="text-indigo-600 shrink-0" />
@@ -720,7 +720,7 @@ function DocGenModal({
       {/* Aperçu */}
       {preview && (
         <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4" onClick={() => setPreview(null)}>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 shrink-0">
               <h3 className="text-sm font-semibold text-slate-700 truncate">{preview.titre}</h3>
               <div className="flex items-center gap-2">
@@ -1006,7 +1006,7 @@ function CreatePosteModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[130] flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl p-6 max-h-[90dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-semibold text-slate-800 mb-5">Nouveau poste <span className="text-xs text-slate-400 font-normal ml-2">(créé en brouillon)</span></h2>
         <div className="space-y-3">
           <div>
@@ -1271,7 +1271,7 @@ function NewPlanRecrutementModal({ onClose, onCreated }: { onClose: () => void; 
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <h2 className="font-semibold text-slate-900">Nouveau plan de recrutement annuel</h2>
           <button onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-lg"><X size={16} /></button>

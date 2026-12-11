@@ -189,7 +189,7 @@ function TagsClientModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[150] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+      <div className="bg-white rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
             <h2 className="text-base font-bold text-slate-800">Tags du client</h2>
@@ -720,7 +720,7 @@ export default function ClientsPage() {
         {/* ══ MODAL — Plafond crédit ════════════════════════════════════════ */}
         {plafondClient && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+            <div className="bg-white rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl">
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
                 <div className="flex items-center gap-3">
@@ -804,7 +804,7 @@ export default function ClientsPage() {
         {/* ══ MODAL — Ajout client ══════════════════════════════════════════ */}
         {modalOpen && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4">
-            <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl flex flex-col max-h-[92vh]">
+            <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl flex flex-col max-h-[92dvh]">
               {/* Header fixe */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 flex-shrink-0">
                 <h2 className="text-lg font-bold text-slate-800">Nouveau client</h2>
@@ -1055,7 +1055,7 @@ export default function ClientsPage() {
         {/* ══ MODAL — Affectation PDV client ════════════════════════════════ */}
         {affectClient && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4 overflow-y-auto">
-            <div className="bg-white rounded-2xl p-6 sm:p-8 w-full max-w-md shadow-xl relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-6 sm:p-8 w-full max-w-md shadow-xl relative max-h-[90dvh] overflow-y-auto">
               <button onClick={() => setAffectClient(null)}
                 className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
                 <X size={20} />
@@ -1114,7 +1114,7 @@ export default function ClientsPage() {
         {/* ══ MODAL — Affectation Agent Terrain ════════════════════════════ */}
         {affectAgentClient && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[130] p-4 overflow-y-auto">
-            <div className="bg-white rounded-2xl p-6 sm:p-8 w-full max-w-md shadow-xl relative max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl p-6 sm:p-8 w-full max-w-md shadow-xl relative max-h-[90dvh] overflow-y-auto">
               <button onClick={() => setAffectAgentClient(null)}
                 className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
                 <X size={20} />
@@ -1592,7 +1592,7 @@ export default function ClientsPage() {
       {/* ══ MODAL — Confirmation suppression ════════════════════════════ */}
       {deleteConfirmClient && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[160] p-4">
-          <div className="bg-white rounded-2xl p-6 sm:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
                 <AlertTriangle className="w-6 h-6 text-red-600" />

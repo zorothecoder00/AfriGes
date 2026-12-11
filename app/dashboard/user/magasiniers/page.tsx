@@ -2906,7 +2906,7 @@ export default function MagasinierPage() {
       {/* ================================================================ */}
       {prixHistoProduit && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setPrixHistoProduit(null)}>
-          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10">
               <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
                 <History size={18} className="text-blue-500" /> {prixHistoProduit.nom}
@@ -2927,7 +2927,7 @@ export default function MagasinierPage() {
       {/* ================================================================ */}
       {detailProduitId && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setDetailProduitId(null)}>
-          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[85dvh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <h3 className="font-bold text-slate-800">
                 {detailLoading ? 'Chargement...' : `Mouvements - ${detailProduit?.nom ?? ''}`}
@@ -2942,7 +2942,7 @@ export default function MagasinierPage() {
                 <p className="text-slate-500">Chargement des mouvements...</p>
               </div>
             ) : detailProduit ? (
-              <div className="overflow-y-auto max-h-[70vh]">
+              <div className="overflow-y-auto max-h-[70dvh]">
                 {/* Resume produit */}
                 <div className="px-6 py-4 border-b border-slate-200 space-y-3">
                   <div className="grid grid-cols-3 gap-4">
@@ -3301,7 +3301,7 @@ function NouvelleDemandeReapproModalMag({ onClose, onCreated }: { onClose: () =>
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] flex flex-col">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <h2 className="font-semibold text-slate-900">Nouvelle demande de réapprovisionnement</h2>
           <button onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-lg"><X className="w-4 h-4" /></button>

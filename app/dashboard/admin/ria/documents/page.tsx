@@ -230,7 +230,7 @@ function GenererModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: 
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-5 max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center gap-2">
           <FileText className="w-5 h-5 text-emerald-600" />
           <h2 className="text-lg font-bold text-slate-800">Générer un document RIA</h2>

@@ -137,7 +137,7 @@ function CreateModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
   if (credentials) {
     return (
       <div className="fixed inset-0 z-[130] bg-black/40 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5 max-h-[90dvh] overflow-y-auto">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-emerald-50 rounded-xl"><KeyRound className="w-5 h-5 text-emerald-600" /></div>
             <div>
@@ -175,7 +175,7 @@ function CreateModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
 
   return (
     <div className="fixed inset-0 z-[130] bg-black/40 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] overflow-y-auto">
         <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">Nouvel investisseur RIA</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>

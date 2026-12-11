@@ -414,7 +414,7 @@ function SaisieCollecteModal({ id, onClose, onSaved }: { id: number; onClose: ()
       )}
 
       <div className="-mx-6 -mt-2">
-        <div className="overflow-y-auto max-h-[55vh]">
+        <div className="overflow-y-auto max-h-[55dvh]">
           {loading ? (
             <div className="flex items-center justify-center py-16 text-slate-400">
               <RefreshCw className="w-5 h-5 animate-spin mr-2" /> {t('collecte_loading')}
@@ -587,7 +587,7 @@ function CollecteDetailModal({
         </p>
       )}
 
-      <div className="space-y-4 max-h-[55vh] overflow-y-auto">
+      <div className="space-y-4 max-h-[55dvh] overflow-y-auto">
         {loading ? (
           <div className="flex items-center justify-center py-12 text-slate-400">
             <RefreshCw className="w-5 h-5 animate-spin mr-2" /> {t('collecte_loading')}

@@ -95,7 +95,7 @@ export default function RegisterPage() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.1)_1px,transparent_1px)] bg-[length:50px_50px] animate-[patternMove_20s_linear_infinite]" />
       </div>
 
-      <div className="w-full max-w-md max-h-[92vh] relative z-10 overflow-hidden animate-[slideUp_0.6s_ease-out]">
+      <div className="w-full max-w-md max-h-[92dvh] relative z-10 overflow-hidden animate-[slideUp_0.6s_ease-out]">
         <div className="bg-white rounded-3xl shadow-[0_20px_60px_rgba(44,62,80,0.25)] overflow-hidden transition-transform hover:-translate-y-1 duration-300">
           {/* Header */}
           <div className="bg-gradient-to-br from-slate-800 to-slate-900 px-8 py-6 text-center relative overflow-hidden">
