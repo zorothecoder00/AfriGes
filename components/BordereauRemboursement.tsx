@@ -7,6 +7,7 @@ import { toCanvas as barcodeToCanvas } from "bwip-js/browser";
 import { buildCalendrier } from "@/lib/calendrierRemboursement";
 import { SOCIETE_PIED } from "@/lib/societe";
 import { montantCreditReel } from "@/lib/formuleCredit";
+import Portal from "@/components/ui/Portal";
 
 // ─── Types (sous-ensembles de CreditItem / Client de ClientDetails) ────────────
 
@@ -419,8 +420,9 @@ export default function BordereauRemboursement({ credit, client, onClose }: {
   const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 10) / 10));
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center p-2 bg-black/40 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl h-[97vh] flex flex-col">
+    <Portal>
+    <div className="modal-overlay z-[300] bg-black/40 backdrop-blur-sm">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl modal-panel-full flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-3 border-b border-slate-100 shrink-0">
           <div>
@@ -486,5 +488,6 @@ export default function BordereauRemboursement({ credit, client, onClose }: {
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

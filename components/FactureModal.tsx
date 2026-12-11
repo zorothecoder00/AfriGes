@@ -1174,7 +1174,7 @@ export default function FactureModal({
   // ── Loading ────────────────────────────────────────────────────────────────
   if (step === "loading") {
     return (
-      <Portal><div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40">
+      <Portal><div className="modal-overlay z-[130] bg-black/40">
         <div className="bg-white rounded-2xl p-8 flex items-center gap-3 shadow-2xl">
           <Loader2 className="animate-spin text-emerald-600" size={24} />
           <span className="text-slate-700 font-medium">Génération de la facture…</span>
@@ -1186,8 +1186,8 @@ export default function FactureModal({
   // ── Formulaire Pro-forma ───────────────────────────────────────────────────
   if (step === "form") {
     return (
-      <Portal><div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col">
+      <Portal><div className="modal-overlay z-[300] bg-black/40 backdrop-blur-sm">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl modal-panel flex flex-col">
 
           {/* Header */}
           <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100 shrink-0">
@@ -1383,8 +1383,8 @@ export default function FactureModal({
   return (
     <>
       {/* Modal interactive */}
-      <Portal><div className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col">
+      <Portal><div className="modal-overlay z-[300] bg-black/40 backdrop-blur-sm">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl modal-panel flex flex-col">
 
           {/* Header */}
           <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100 shrink-0">

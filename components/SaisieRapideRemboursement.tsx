@@ -5,6 +5,7 @@ import { useApi } from "@/hooks/useApi";
 import { montantCreditReel } from "@/lib/formuleCredit";
 import { toast } from "sonner";
 import { Banknote, RefreshCw, Loader2, Users, Calendar, Wand2, Search, CheckCircle2, XCircle, MinusCircle, X, ArrowLeft } from "lucide-react";
+import Portal from "@/components/ui/Portal";
 
 interface CreditAEncaisser {
   clientId: number; clientNom: string; clientPrenom: string; telephone: string;
@@ -319,8 +320,9 @@ export default function SaisieRapideRemboursement({ apiBase, collecteursApi, acc
 
       {/* Récapitulatif détaillé */}
       {recap && (
-        <div className="fixed inset-0 z-[130] bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[85vh] flex flex-col">
+        <Portal>
+        <div className="modal-overlay z-[130] bg-black/50">
+          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl modal-panel flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <h2 className="font-bold text-slate-900 flex items-center gap-2">
                 <CheckCircle2 className={`w-5 h-5 ${a.text}`} /> Récapitulatif de la tournée
@@ -404,6 +406,7 @@ export default function SaisieRapideRemboursement({ apiBase, collecteursApi, acc
             </div>
           </div>
         </div>
+        </Portal>
       )}
     </div>
   );

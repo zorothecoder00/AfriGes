@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Wallet, RefreshCw, X, FileText, CheckCircle, AlertTriangle } from "lucide-react";
 import { PiecesListe } from "@/components/agent-documents/PiecesBordereau";
 import SignaturePad from "@/components/SignaturePad";
+import Portal from "@/components/ui/Portal";
 
 /**
  * Bordereaux de remise de fonds (CDC digitalisation §3.1) — écran caissier.
@@ -152,8 +153,9 @@ function DetailModal({ id, onClose, onUpdated }: { id: number; onClose: () => vo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] flex flex-col">
+    <Portal>
+    <div className="modal-overlay z-50 bg-black/40">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg modal-panel flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
             <h2 className="font-semibold text-slate-900">{b?.reference ?? "Chargement…"}</h2>
@@ -206,5 +208,6 @@ function DetailModal({ id, onClose, onUpdated }: { id: number; onClose: () => vo
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

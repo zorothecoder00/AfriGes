@@ -9,6 +9,7 @@ import { formatCurrency } from "@/lib/format";
 import SortieCaissePicker from "@/components/SortieCaissePicker";
 import SignaturePad from "@/components/SignaturePad";
 import { PIECES_FORMULAIRE } from "@/lib/decaissementHtml";
+import Portal from "@/components/ui/Portal";
 
 /**
  * Création d'une fiche de décaissement (CDC §3.6).
@@ -146,8 +147,9 @@ export default function FicheDecaissementModal({ operationInitiale, onClose, onD
   const pdfUrl = creee ? `/api/decaissements/${creee.id}/pdf` : "";
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl max-h-[92vh] flex flex-col">
+    <Portal>
+    <div className="modal-overlay bg-black/50 z-[200]">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl modal-panel flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
           <h3 className="font-bold text-slate-800">{creee ? "Fiche créée" : "Nouvelle fiche de décaissement"}</h3>
           <button onClick={fermer}><X size={18} className="text-slate-400" /></button>
@@ -326,5 +328,6 @@ export default function FicheDecaissementModal({ operationInitiale, onClose, onD
         )}
       </div>
     </div>
+    </Portal>
   );
 }

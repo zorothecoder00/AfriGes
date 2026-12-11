@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
+import Portal from "./Portal";
 
 type Size = "sm" | "md" | "lg";
 
@@ -38,14 +39,15 @@ export default function Modal({
   if (!open) return null;
 
   return (
+    <Portal>
     <div
-      className="fixed inset-0 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
+      className="modal-overlay bg-slate-900/40 backdrop-blur-sm"
       style={{ zIndex }}
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${SIZE_CLASSES[size]} max-h-[85vh] max-h-[85dvh] flex flex-col rounded-2xl bg-white shadow-xl border border-slate-200
+        className={`w-full ${SIZE_CLASSES[size]} modal-panel flex flex-col rounded-2xl bg-white shadow-xl border border-slate-200
           dark:bg-slate-800 dark:border-slate-700
           animate-[popIn_0.18s_ease-out]`}
       >
@@ -64,5 +66,6 @@ export default function Modal({
         <div className="px-6 py-5 overflow-y-auto min-h-0">{children}</div>
       </div>
     </div>
+    </Portal>
   );
 }

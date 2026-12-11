@@ -8,6 +8,7 @@ import {
   Banknote, AlertTriangle, XCircle, FileText, X, RefreshCw, ArrowLeft, Loader2,
   FileSpreadsheet, Printer,
 } from "lucide-react";
+import Portal from "@/components/ui/Portal";
 
 interface Agg { nbCollectes: number; montantCollecte: number; nbRetards: number; montantRetards: number; nbImpayes: number; montantImpayes: number }
 interface Rapport { totalCollecte: number; nbRetards: number; montantRetards: number; nbImpayes: number; montantImpayes: number; tauxRecouvrement: number }
@@ -290,8 +291,9 @@ function DetailJourModal({ apiBase, date, onClose }: { apiBase: string; date: st
   }
 
   return (
-    <div className="fixed inset-0 z-[130] bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-3xl shadow-xl max-h-[88vh] flex flex-col">
+    <Portal>
+    <div className="modal-overlay z-[130] bg-black/50">
+      <div className="bg-white rounded-2xl w-full max-w-3xl shadow-xl modal-panel flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <h2 className="font-bold text-slate-900 flex items-center gap-2"><Calendar className="w-5 h-5 text-primary-600" /> {d?.label ?? date}</h2>
           <div className="flex items-center gap-1">
@@ -367,6 +369,7 @@ function DetailJourModal({ apiBase, date, onClose }: { apiBase: string; date: st
         </div>
       </div>
     </div>
+    </Portal>
   );
 }
 

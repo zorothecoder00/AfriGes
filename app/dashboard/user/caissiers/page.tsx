@@ -31,6 +31,7 @@ import { groupByMonth } from "@/lib/groupByMonth";
 import { MonthGroupHeaderRow, useCollapsedMonths } from "@/components/MonthGroupHeaderRow";
 import { CreditRappelInfo } from "@/components/CreditRappelInfo";
 import BordereauRemboursement, { type BordereauCredit, type BordereauClient } from "@/components/BordereauRemboursement";
+import Portal from "@/components/ui/Portal";
 
 // ============================================================================
 // TYPES
@@ -522,8 +523,9 @@ function TicketRecu({ data, onClose }: { data: RecuData["data"]; onClose: () => 
   }, [data]);
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[300] p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm">
+    <Portal>
+    <div className="modal-overlay bg-black/60 z-[300]">
+      <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain shadow-xl w-full max-w-sm">
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div className="flex items-center gap-3">
             <div className="bg-emerald-50 p-2.5 rounded-xl"><Receipt className="text-emerald-600 w-5 h-5" /></div>
@@ -569,7 +571,7 @@ function TicketRecu({ data, onClose }: { data: RecuData["data"]; onClose: () => 
           <div className="border-t border-dashed border-slate-300 my-3" />
           <p className="text-center text-xs text-slate-400">Merci de votre confiance !</p>
         </div>
-        <div className="p-5 pt-0 flex gap-3">
+        <div className="sticky bottom-0 bg-white p-5 pt-3 flex gap-3">
           <button onClick={onClose} className="flex-1 py-2.5 border border-slate-200 rounded-xl text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors">
             Fermer
           </button>
@@ -583,6 +585,7 @@ function TicketRecu({ data, onClose }: { data: RecuData["data"]; onClose: () => 
         </div>
       </div>
     </div>
+    </Portal>
   );
 }
 
@@ -625,8 +628,9 @@ function TicketDecaissement({ data, onClose }: { data: RecuOperationData["data"]
   }, [data, titre]);
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[300] p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm">
+    <Portal>
+    <div className="modal-overlay bg-black/60 z-[300]">
+      <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain shadow-xl w-full max-w-sm">
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div className="flex items-center gap-3">
             <div className="bg-red-50 p-2.5 rounded-xl"><Receipt className="text-red-600 w-5 h-5" /></div>
@@ -659,7 +663,7 @@ function TicketDecaissement({ data, onClose }: { data: RecuOperationData["data"]
           <div className="border-t border-dashed border-slate-300 my-3" />
           <p className="text-center text-xs text-slate-400">Document officiel de caisse</p>
         </div>
-        <div className="p-5 pt-0 flex gap-3">
+        <div className="sticky bottom-0 bg-white p-5 pt-3 flex gap-3">
           <button onClick={onClose} className="flex-1 py-2.5 border border-slate-200 rounded-xl text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors">
             Fermer
           </button>
@@ -673,6 +677,7 @@ function TicketDecaissement({ data, onClose }: { data: RecuOperationData["data"]
         </div>
       </div>
     </div>
+    </Portal>
   );
 }
 
@@ -730,8 +735,9 @@ function TicketVenteDirecte({ data, onClose }: { data: RecuVenteDirecteData["dat
   }, [data]);
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[300] p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm max-h-[90vh] overflow-y-auto">
+    <Portal>
+    <div className="modal-overlay bg-black/60 z-[300]">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm modal-panel overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div className="flex items-center gap-3">
             <div className="bg-indigo-50 p-2.5 rounded-xl"><ShoppingBag className="text-indigo-600 w-5 h-5" /></div>
@@ -795,7 +801,7 @@ function TicketVenteDirecte({ data, onClose }: { data: RecuVenteDirecteData["dat
           <div className="border-t border-dashed border-slate-300 my-3" />
           <p className="text-center text-xs text-slate-400">Merci de votre confiance !</p>
         </div>
-        <div className="p-5 pt-0 flex gap-3">
+        <div className="sticky bottom-0 bg-white p-5 pt-3 flex gap-3">
           <button onClick={onClose} className="flex-1 py-2.5 border border-slate-200 rounded-xl text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors">
             Fermer
           </button>
@@ -809,6 +815,7 @@ function TicketVenteDirecte({ data, onClose }: { data: RecuVenteDirecteData["dat
         </div>
       </div>
     </div>
+    </Portal>
   );
 }
 
@@ -1774,8 +1781,9 @@ export default function CaissierPage() {
 
       {/* ── Modal : modifier la durée / date du crédit ─────────────────────────── */}
       {dureeCredit && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl">
+        <Portal>
+        <div className="modal-overlay bg-black/50 z-[200]">
+          <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-md shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
                 <Pencil className="w-5 h-5 text-amber-600" /> Modifier la durée du crédit
@@ -1817,7 +1825,7 @@ export default function CaissierPage() {
                 </div>
               </div>
             </div>
-            <div className="flex justify-end gap-3 px-5 py-4 border-t border-gray-100">
+            <div className="flex justify-end gap-3 px-5 py-4 sticky bottom-0 bg-white flex-wrap border-t border-gray-100">
               <button onClick={() => setDureeCredit(null)} className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50">Annuler</button>
               <button onClick={saveDuree} disabled={dureeLoading}
                 className="flex items-center gap-2 px-5 py-2 text-sm text-white bg-amber-600 hover:bg-amber-700 rounded-lg font-medium disabled:opacity-50">
@@ -1826,12 +1834,14 @@ export default function CaissierPage() {
             </div>
           </div>
         </div>
+        </Portal>
       )}
 
       {/* ── Modal paiements d'un crédit (corriger / supprimer un remboursement) ── */}
       {paiementsCredit && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[150] p-4" onClick={() => setPaiementsCredit(null)}>
-          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl max-h-[90dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <Portal>
+        <div className="modal-overlay bg-black/50 z-[150]" onClick={() => setPaiementsCredit(null)}>
+          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl modal-panel flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <div>
                 <h3 className="font-bold text-gray-900">Paiements — {paiementsCredit.reference}</h3>
@@ -1891,12 +1901,14 @@ export default function CaissierPage() {
             </div>
           </div>
         </div>
+        </Portal>
       )}
 
       {/* ── Modal correction d'un remboursement crédit (historique ou paiements d'un crédit) ── */}
       {editRemb && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl">
+        <Portal>
+        <div className="modal-overlay bg-black/50 z-[200]">
+          <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-md shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <h3 className="font-bold text-gray-900 flex items-center gap-2"><Pencil size={18} className="text-amber-600" /> Corriger le remboursement</h3>
               <button onClick={() => setEditRemb(null)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
@@ -1937,7 +1949,7 @@ export default function CaissierPage() {
                   placeholder="Commentaire…" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none" />
               </div>
             </div>
-            <div className="flex justify-end gap-3 px-5 py-4 border-t border-gray-100">
+            <div className="flex justify-end gap-3 px-5 py-4 sticky bottom-0 bg-white flex-wrap border-t border-gray-100">
               <button onClick={() => setEditRemb(null)} className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50">Annuler</button>
               <button onClick={saveEditRemb} disabled={editRembSaving}
                 className="flex items-center gap-2 px-5 py-2 text-sm text-white bg-amber-600 hover:bg-amber-700 rounded-lg font-medium disabled:opacity-50">
@@ -1946,12 +1958,14 @@ export default function CaissierPage() {
             </div>
           </div>
         </div>
+        </Portal>
       )}
 
       {/* ── Modal remboursement crédit au comptoir ── */}
       {rembCreditId !== null && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200] p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl">
+        <Portal>
+        <div className="modal-overlay bg-black/50 z-[200]">
+          <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-sm shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
                 <Banknote className="w-5 h-5 text-emerald-600" />
@@ -2025,7 +2039,7 @@ export default function CaissierPage() {
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-3 px-5 py-4 border-t border-gray-100">
+            <div className="flex justify-end gap-3 px-5 py-4 sticky bottom-0 bg-white flex-wrap border-t border-gray-100">
               <button onClick={() => setRembCreditId(null)}
                 className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50">
                 Annuler
@@ -2040,13 +2054,15 @@ export default function CaissierPage() {
             </div>
           </div>
         </div>
+        </Portal>
       )}
       {showProForma       && <FactureModal proFormaMode searchClientsUrl="/api/caissier/clients" searchProduitsUrl="/api/caissier/produits" onClose={() => setShowProForma(false)} />}
 
       {/* Modal Versement */}
       {versementModal && selectedSouscription && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[300] p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-xl">
+        <Portal>
+        <div className="modal-overlay bg-black/60 z-[300]">
+          <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-md shadow-xl">
             <div className="flex items-center justify-between p-6 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="bg-emerald-50 p-3 rounded-xl"><Banknote className="text-emerald-600 w-6 h-6" /></div>
@@ -2176,6 +2192,7 @@ export default function CaissierPage() {
                 </div>
               )}
 
+              <div className="sticky bottom-0 z-10 -mx-6 -mb-6 px-6 pb-6 pt-3 bg-white border-t border-slate-100">
               <button
                 type="submit"
                 disabled={collectant}
@@ -2187,15 +2204,18 @@ export default function CaissierPage() {
                   <><CheckCircle size={18} />Valider le versement</>
                 )}
               </button>
+              </div>
             </form>
           </div>
         </div>
+        </Portal>
       )}
 
       {/* Modal Modifier un versement (date + montant) */}
       {editDateModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[300] p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl">
+        <Portal>
+        <div className="modal-overlay bg-black/60 z-[300]">
+          <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-sm shadow-xl">
             <div className="flex items-center justify-between p-6 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="bg-amber-50 p-3 rounded-xl"><Pencil className="text-amber-600 w-5 h-5" /></div>
@@ -2267,7 +2287,7 @@ export default function CaissierPage() {
                 />
               </div>
 
-              <div className="flex gap-3 pt-1">
+              <div className="sticky bottom-0 z-10 -mx-6 -mb-6 px-6 pb-6 pt-3 bg-white border-t border-slate-100 flex gap-3">
                 <button
                   type="button"
                   onClick={() => setEditDateModal(false)}
@@ -2290,6 +2310,7 @@ export default function CaissierPage() {
             </form>
           </div>
         </div>
+        </Portal>
       )}
 
       {/* Overlay sidebar (mobile) */}
@@ -4700,8 +4721,9 @@ export default function CaissierPage() {
           <div className="space-y-6">
             {/* Modal confirmation / rejet */}
             {confirmTarget && (
-              <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[300] p-4">
-                <div className="bg-white rounded-2xl w-full max-w-md shadow-xl">
+              <Portal>
+              <div className="modal-overlay bg-black/60 z-[300]">
+                <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-md shadow-xl">
                   <div className="flex items-center justify-between p-6 border-b border-slate-100">
                     <div className="flex items-center gap-3">
                       <div className={`${confirmAction === "CONFIRMER" ? "bg-emerald-50" : "bg-red-50"} p-3 rounded-xl`}>
@@ -4737,7 +4759,7 @@ export default function CaissierPage() {
                         className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
-                    <div className="flex gap-3 pt-2">
+                    <div className="sticky bottom-0 z-10 -mx-6 -mb-6 px-6 pb-6 pt-3 bg-white border-t border-slate-100 flex gap-3">
                       <button
                         onClick={() => { setConfirmTarget(null); setConfirmNotes(""); }}
                         className="flex-1 py-2.5 border border-slate-200 rounded-xl text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
@@ -4783,6 +4805,7 @@ export default function CaissierPage() {
                   </div>
                 </div>
               </div>
+              </Portal>
             )}
 
             {/* Bordereaux de remise de fonds (agents terrain) — billetage contradictoire */}
@@ -5116,8 +5139,9 @@ function ModalNouvelleSouscriptionPack({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-[130] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto relative">
+    <Portal>
+    <div className="modal-overlay bg-black/50 z-[130]">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 modal-panel overflow-y-auto relative">
         <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg font-bold text-lg transition-colors">×</button>
 
         <h2 className="text-xl font-bold text-slate-800 mb-1">Nouvelle souscription</h2>
@@ -5311,7 +5335,7 @@ function ModalNouvelleSouscriptionPack({
               </div>
             )}
 
-            <div className="flex gap-3 pt-1">
+            <div className="sticky bottom-0 z-10 -mx-6 -mb-6 px-6 pb-6 pt-3 bg-white border-t border-slate-100 flex gap-3">
               <button type="button" onClick={() => setStep(1)}
                 className="flex-1 py-2.5 border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 text-sm font-medium transition-colors">
                 Retour
@@ -5325,5 +5349,6 @@ function ModalNouvelleSouscriptionPack({
         )}
       </div>
     </div>
+    </Portal>
   );
 }
