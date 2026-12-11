@@ -72,7 +72,7 @@ https://claude.ai/code/artifact/85ca1992-834f-491c-a227-0d0823885d85 ( un lien p
   3. Variables d'environnement (Vercel + ton .env local) :
   WA_ENABLED=true
   TWILIO_ACCOUNT_SID=...
-  TWILIO_AUTH_TOKEN=...
+  TWILIO_AUTH_TOKEN=...         
   TWILIO_WA_FROM=+14155238886   # ou ton numéro approuvé en prod
   DEFAULT_PHONE_PREFIX=228      # 228 Togo, 229 Bénin, 225 CIV
   4. Test manuel avant de compter sur le cron : appelle GET /api/cron/alertes
@@ -201,4 +201,4 @@ j'ai une requête ; en fait sur la messagerie (admin et user
 au niveau de admin/comptescourants(mais au niveau du rôle caissier je crois , je ne sais plus trop vraiment ) , plus précisément au niveau de l'historique de mouvements   ;  je veux supprimer 3 mouvements de comptes courant( deux mouvements aujourd'hui dû à une correction d'erreur :  un dépôt de 1075 pour la cliente AFENYIVE Kafui  je crois qui est en fait une erreur de dépôt qui est le troisième mouvement que j'aimerais supprimer )depuis ma base neon mais je veux que ça agisse dynamiquement avec le solde du compte courant ( c'est possible ??? ) . J'ai un projet très large et une base neon très large ; dis moi si c'est possible et montre moi comment m'y prendre 
 
 
-Donner la main à la caissière de pouvoir modifier les crédits clients depuis l'historique de mouvement ( nom du client , montant total , date de début , échéance etc etc )
+Donner la main à la caissière de pouvoir modifier les crédits clients depuis l'historique de mouvement ( nom du client , montant total , date de début , échéance etc etc  )
