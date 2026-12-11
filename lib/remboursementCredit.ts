@@ -1,5 +1,6 @@
 import { Prisma, StatutCredit, StatutEcheanceCredit, TypePaiement } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { creditAppartientAuPdv } from "@/lib/authCaissier";
 import { auditLog } from "@/lib/notifications";
 import { ecritureRemboursementCreditConfirme, ecripturePenaliteRetardCredit } from "@/lib/comptabilite/moteur";
 import { obtenirOuCreerCompteAuxiliaireClient } from "@/lib/comptabilite/auxiliaire";
@@ -582,7 +583,7 @@ export async function modifierRemboursementCredit(p: ParamsModification): Promis
           select: {
             id: true, clientId: true, reference: true, statut: true,
             montantTotal: true, montantRembourse: true, soldeRestant: true,
-            dureeJours: true, dateDebut: true,
+            dureeJours: true, dateDebut: true, pointDeVenteId: true,
             client: { select: { pointDeVenteId: true } },
           },
         },
@@ -591,7 +592,7 @@ export async function modifierRemboursementCredit(p: ParamsModification): Promis
     if (!remb) return { ok: false as const, error: "Remboursement introuvable", status: 404 };
 
     const credit = remb.credit;
-    if (p.pdvId != null && credit.client.pointDeVenteId !== p.pdvId) {
+    if (p.pdvId != null && !creditAppartientAuPdv(credit, p.pdvId)) {
       return { ok: false as const, error: "Ce remboursement n'appartient pas à votre point de vente", status: 403 };
     }
     if (remb.statut === "REJETE") {
@@ -768,7 +769,7 @@ export async function supprimerRemboursementCredit(p: ParamsSuppression): Promis
           select: {
             id: true, clientId: true, reference: true, statut: true,
             montantTotal: true, montantRembourse: true, soldeRestant: true,
-            dureeJours: true, dateDebut: true,
+            dureeJours: true, dateDebut: true, pointDeVenteId: true,
             client: { select: { pointDeVenteId: true } },
           },
         },
@@ -778,7 +779,7 @@ export async function supprimerRemboursementCredit(p: ParamsSuppression): Promis
     if (!remb) return { ok: false as const, error: "Remboursement introuvable", status: 404 };
 
     const credit = remb.credit;
-    if (p.pdvId != null && credit.client.pointDeVenteId !== p.pdvId) {
+    if (p.pdvId != null && !creditAppartientAuPdv(credit, p.pdvId)) {
       return { ok: false as const, error: "Ce remboursement n'appartient pas à votre point de vente", status: 403 };
     }
     if (credit.statut === StatutCredit.ANNULE || credit.statut === StatutCredit.REJETE) {
