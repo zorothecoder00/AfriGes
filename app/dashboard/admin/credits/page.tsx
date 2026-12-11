@@ -1744,7 +1744,7 @@ Le crédit et le solde du client seront recalculés.`)) return;
       ══════════════════════════════════════════════════════════════════ */}
       {modalRembOpen && (
         <div className="fixed inset-0 bg-black/50 flex z-[160] p-4 overflow-y-auto overscroll-contain" onClick={(e) => { if (e.target === e.currentTarget) setModalRembOpen(false); }}>
-          <div className="m-auto bg-white rounded-2xl w-full max-w-md shadow-xl flex flex-col max-h-[90vh]">
+          <div className="m-auto bg-white rounded-2xl w-full max-w-md shadow-xl flex flex-col max-h-[90dvh]">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
               <div className="flex items-center gap-2">
                 <Banknote className="w-5 h-5 text-teal-600" />
@@ -1853,7 +1853,7 @@ Le crédit et le solde du client seront recalculés.`)) return;
       ══════════════════════════════════════════════════════════════════ */}
       {newCreditOpen && (
         <div className="fixed inset-0 bg-black/50 flex z-[160] p-4 overflow-y-auto overscroll-contain">
-          <div className="m-auto bg-white rounded-2xl w-full max-w-2xl shadow-xl flex flex-col max-h-[94vh]">
+          <div className="m-auto bg-white rounded-2xl w-full max-w-2xl shadow-xl flex flex-col max-h-[94dvh]">
 
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 flex-shrink-0">
               <div className="flex items-center gap-3">
@@ -2535,7 +2535,7 @@ Le crédit et le solde du client seront recalculés.`)) return;
       ══════════════════════════════════════════════════════════════════ */}
       {editCredit && (
         <div className="fixed inset-0 bg-black/50 flex z-[170] p-4 overflow-y-auto overscroll-contain" onClick={(e) => { if (e.target === e.currentTarget) setEditCredit(null); }}>
-          <div className="m-auto bg-white rounded-2xl w-full max-w-lg shadow-xl flex flex-col max-h-[92vh]">
+          <div className="m-auto bg-white rounded-2xl w-full max-w-lg shadow-xl flex flex-col max-h-[92dvh]">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <Pencil className="w-5 h-5 text-indigo-600" />
