@@ -34,10 +34,15 @@ export function MonthGroupHeaderRow({
   open,
   onToggle,
   showTotal = true,
+  shown,
 }: {
   label: string;
   total?: number;
   count?: number;
+  /** Nombre de lignes du mois visibles sur la page courante. Si inférieur à
+   *  `count` (total du mois côté serveur), le mois est coupé par la pagination
+   *  et l'en-tête l'indique (« 1 affiché sur 32 »). */
+  shown?: number;
   colSpan: number;
   open: boolean;
   onToggle: () => void;
@@ -54,7 +59,13 @@ export function MonthGroupHeaderRow({
             {open ? <ChevronDown size={15} className="text-slate-500" /> : <ChevronRight size={15} className="text-slate-500" />}
             {label}
             {typeof count === "number" && (
-              <span className="text-xs font-normal text-slate-400">· {count}</span>
+              typeof shown === "number" && shown < count ? (
+                <span className="text-xs font-normal text-amber-600 normal-case" title="Le reste de ce mois se trouve sur les autres pages">
+                  · {shown} affiché{shown > 1 ? "s" : ""} sur {count} — suite sur les autres pages
+                </span>
+              ) : (
+                <span className="text-xs font-normal text-slate-400">· {count}</span>
+              )
             )}
           </span>
           {showTotal && typeof total === "number" && (

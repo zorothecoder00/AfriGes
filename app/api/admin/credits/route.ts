@@ -65,7 +65,9 @@ export async function GET(req: Request) {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: "desc" },
+        // Trié par date de début : même clé que le regroupement par mois, pour
+        // que les crédits d'un mois se suivent au lieu d'être éparpillés entre pages.
+        orderBy: [{ dateDebut: "desc" }, { id: "desc" }],
         select: {
           id: true, reference: true, statut: true,
           montantTotal: true, montantRembourse: true, soldeRestant: true,

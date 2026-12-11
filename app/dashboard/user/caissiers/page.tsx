@@ -4220,6 +4220,7 @@ export default function CaissierPage() {
                             label={grp.label}
                             total={creditsRes!.meta.parMois?.[grp.key]?.total ?? grp.total}
                             count={creditsRes!.meta.parMois?.[grp.key]?.count ?? grp.count}
+                            shown={grp.count}
                             colSpan={7}
                             open={credMonths.isOpen(grp.key)} onToggle={() => credMonths.toggle(grp.key)}
                           />

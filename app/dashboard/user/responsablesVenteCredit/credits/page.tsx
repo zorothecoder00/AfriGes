@@ -1306,6 +1306,7 @@ Le crédit et le solde du client seront recalculés.`)) return;
                           label={grp.label}
                           total={meta?.parMois?.[grp.key]?.total ?? grp.total}
                           count={meta?.parMois?.[grp.key]?.count ?? grp.count}
+                          shown={grp.count}
                           colSpan={7}
                           open={credMonths.isOpen(grp.key)} onToggle={() => credMonths.toggle(grp.key)}
                         />
