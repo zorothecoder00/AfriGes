@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma, PrioriteNotification } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere } from "@/lib/authCaissier";
+import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere, creditPdvWhere } from "@/lib/authCaissier";
 import { getRPVSession } from "@/lib/authRPV";
 import { notifyRoles, notifyAdmins, auditLog } from "@/lib/notifications";
 
@@ -62,7 +62,7 @@ export async function GET(req: Request) {
       where: {
         statut: "CONFIRME",
         dateRemboursement: { gte: startOfDay, lte: endOfDay },
-        ...(pdvId ? { credit: { client: { pointDeVenteId: pdvId } } } : {}),
+        ...(pdvId ? { credit: creditPdvWhere(pdvId) } : {}),
       },
     });
     const totalRemboursementsCredit = Number(rembAgg._sum.montant ?? 0);
@@ -309,7 +309,7 @@ export async function POST(req: Request) {
         where: {
           statut: "CONFIRME",
           dateRemboursement: { gte: startOfDay, lte: endOfDay },
-          ...(pdvId ? { credit: { client: { pointDeVenteId: pdvId } } } : {}),
+          ...(pdvId ? { credit: creditPdvWhere(pdvId) } : {}),
         },
       }),
     ]);

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCaissierSession, getCaissierPdvId } from "@/lib/authCaissier";
+import { getCaissierSession, getCaissierPdvId, creditPdvWhere } from "@/lib/authCaissier";
 import { notifyAdminsEtComptables, auditLog } from "@/lib/notifications";
 import { chargerParametrageCC, debiterCCPourCredit, extraireMetaRequete } from "@/lib/compteCourant";
 import { ecritureRemboursementCreditConfirme } from "@/lib/comptabilite/moteur";
@@ -53,7 +53,7 @@ export async function POST(req: Request, { params }: Ctx) {
       where: {
         id:     remboursementId,
         statut: "EN_ATTENTE_CAISSIER",
-        ...(pdvId ? { credit: { client: { pointDeVenteId: pdvId } } } : {}),
+        ...(pdvId ? { credit: creditPdvWhere(pdvId) } : {}),
       },
       include: {
         credit:         { include: { client: { select: { id: true, nom: true, prenom: true } } } },

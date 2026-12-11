@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { PrioriteNotification, StatutCredit, StatutEcheanceCredit, TypePaiement } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCaissierSession, getCaissierPdvId } from "@/lib/authCaissier";
+import { getCaissierSession, getCaissierPdvId, creditAppartientAuPdv } from "@/lib/authCaissier";
 import { notifyAdminsEtComptables, auditLog } from "@/lib/notifications";
 import { validerNumeroJour, montantAttenduDuJour, parseDateCollecte } from "@/lib/remboursementCredit";
 import { enregistrerTransactionClient } from "@/lib/clientTransaction";
@@ -53,7 +53,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!credit) return NextResponse.json({ error: "Crédit introuvable" }, { status: 404 });
 
     // Vérification PDV
-    if (pdvId !== null && credit.client.pointDeVenteId !== pdvId) {
+    if (pdvId !== null && !creditAppartientAuPdv(credit, pdvId)) {
       return NextResponse.json({ error: "Ce crédit n'appartient pas à votre point de vente" }, { status: 403 });
     }
 

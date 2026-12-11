@@ -43,3 +43,27 @@ export function souscriptionPdvWhere(pdvId: number) {
     ],
   };
 }
+
+/**
+ * Filtre Prisma (sur CreditClient) : crédits rattachés au PDV du caissier.
+ * Un crédit appartient au PDV si le crédit lui-même y est enregistré
+ * (`CreditClient.pointDeVenteId`, renseigné par l'admin/RVC à la création) OU si
+ * le client y est rattaché. Ne filtrer que sur le client masquait les crédits
+ * saisis par l'admin pour un client sans PDV / d'un autre PDV.
+ */
+export function creditPdvWhere(pdvId: number) {
+  return {
+    OR: [
+      { pointDeVenteId: pdvId },
+      { client: { pointDeVenteId: pdvId } },
+    ],
+  };
+}
+
+/** Équivalent en mémoire de `creditPdvWhere` (contrôle d'accès sur un crédit chargé). */
+export function creditAppartientAuPdv(
+  credit: { pointDeVenteId: number | null; client: { pointDeVenteId: number | null } },
+  pdvId: number,
+): boolean {
+  return credit.pointDeVenteId === pdvId || credit.client.pointDeVenteId === pdvId;
+}

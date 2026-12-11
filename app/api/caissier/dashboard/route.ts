@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere } from "@/lib/authCaissier";
+import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere, creditPdvWhere } from "@/lib/authCaissier";
 import { resolveViewAs } from "@/lib/viewAs";
 
 /**  
@@ -175,7 +175,7 @@ export async function GET(req: NextRequest) {
       prisma.remboursementCredit.count({
         where: {
           statut: "EN_ATTENTE_CAISSIER",
-          ...(pdvId ? { credit: { client: { pointDeVenteId: pdvId } } } : {}),
+          ...(pdvId ? { credit: creditPdvWhere(pdvId) } : {}),
         },
       }),
 
@@ -192,7 +192,7 @@ export async function GET(req: NextRequest) {
         where: {
           statut: "CONFIRME",
           dateRemboursement: { gte: startOfDay, lte: endOfDay },
-          ...(pdvId ? { credit: { client: { pointDeVenteId: pdvId } } } : {}),
+          ...(pdvId ? { credit: creditPdvWhere(pdvId) } : {}),
         },
         select: {
           id: true,

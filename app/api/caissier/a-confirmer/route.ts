@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere } from "@/lib/authCaissier";
+import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere, creditPdvWhere } from "@/lib/authCaissier";
 
 /**
  * GET /api/caissier/a-confirmer
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     const pdvId = isAdmin ? null : await getCaissierPdvId(userId);
 
     const souscriptionFilter = pdvId ? souscriptionPdvWhere(pdvId) : {};
-    const creditClientFilter = pdvId ? { client: { pointDeVenteId: pdvId } } : {};
+    const creditClientFilter = pdvId ? creditPdvWhere(pdvId) : {};
     const pdvFilter          = pdvId ? { pointDeVenteId: pdvId } : {};
 
     const { searchParams } = new URL(req.url);

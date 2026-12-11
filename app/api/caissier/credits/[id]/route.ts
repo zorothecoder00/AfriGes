@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { StatutCredit } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCaissierSession, getCaissierPdvId } from "@/lib/authCaissier";
+import { getCaissierSession, getCaissierPdvId, creditAppartientAuPdv } from "@/lib/authCaissier";
 import { appliquerNouvelleDureeCredit } from "@/lib/dureeCredit";
 import { resolveRvcPdv } from "@/lib/gestionnaireCredit";
 
@@ -59,7 +59,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     });
 
     if (!credit) return NextResponse.json({ error: "Crédit introuvable" }, { status: 404 });
-    if (pdvId !== null && credit.client.pointDeVenteId !== pdvId) {
+    if (pdvId !== null && !creditAppartientAuPdv(credit, pdvId)) {
       return NextResponse.json({ error: "Ce crédit n'appartient pas à votre point de vente" }, { status: 403 });
     }
 
@@ -96,12 +96,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
       const credit = await tx.creditClient.findUnique({
         where: { id: creditId },
         select: {
-          id: true, statut: true, montantTotal: true, montantRembourse: true, dureeJours: true, dateDebut: true, formule: true,
+          id: true, statut: true, montantTotal: true, montantRembourse: true, dureeJours: true, dateDebut: true, formule: true, pointDeVenteId: true,
           client: { select: { pointDeVenteId: true } },
         },
       });
       if (!credit) throw new Error("CREDIT_INTROUVABLE");
-      if (pdvId !== null && credit.client.pointDeVenteId !== pdvId) throw new Error("ACCES_REFUSE");
+      if (pdvId !== null && !creditAppartientAuPdv(credit, pdvId)) throw new Error("ACCES_REFUSE");
       const modifiable =
         credit.statut === StatutCredit.EN_ATTENTE_VALIDATION ||
         credit.statut === StatutCredit.ACTIF ||

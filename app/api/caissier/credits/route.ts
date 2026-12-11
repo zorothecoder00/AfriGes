@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { StatutCredit } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getCaissierSession, getCaissierPdvId } from "@/lib/authCaissier";
+import { getCaissierSession, getCaissierPdvId, creditPdvWhere } from "@/lib/authCaissier";
 import { conditionsNomPrenom } from "@/lib/clientNameSearch";
 
 /**
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     const where = {
       statut:  { in: statutsActifs },
       soldeRestant: { gt: 0 },
-      ...(pdvId ? { client: { pointDeVenteId: pdvId } } : {}),
+      ...(pdvId ? { AND: [creditPdvWhere(pdvId)] } : {}),
       ...(search
         ? {
             OR: [
