@@ -5,7 +5,7 @@ import {
   TrendingUp, Users, Package, Layers,
   ShoppingCart, MoreVertical, Download, Plus, ChevronDown, MessageSquare,
   Activity, AlertTriangle, CheckCircle, XCircle, Wallet, BarChart2, Truck, RefreshCw,
-  CreditCard, TrendingDown, DollarSign, Clock, Award, Percent,
+  CreditCard, TrendingDown, DollarSign, Clock, Award, Percent, Target,
   Info,
 } from 'lucide-react';
 import Link from "next/link";
@@ -63,6 +63,10 @@ interface DashboardResponse {
     clientsActifs: number;
     souscriptionsActives: number;
     packsTotal: number;
+    souscriptionsActivesParType?: { type: string; nombre: number }[];
+    creditsEnCours?: { nombre: number; montantTotal: number; soldeRestant: number };
+    totalCollecte?: number;
+    totalRecouvrement?: number;
     versementsTotal: { count: number; montant: number };
     evolutionVersements: DayPoint[];
     evolutionSouscriptions: DayPoint[];
@@ -90,6 +94,7 @@ interface DecisionalResponse {
     creancesTotales: number;
     retardsCritiques: number;
     montantCollecteJour: number;
+    montantCollecteHier?: number;
     tauxRemboursement: number;
     agentsPerformants: AgentPerformant[];
     // 8.2
@@ -100,6 +105,12 @@ interface DecisionalResponse {
     creancesARisque: number;
   };
 }
+
+// Libellés courts des types de pack (ventilation des souscriptions actives)
+const TYPE_PACK_LABELS: Record<string, string> = {
+  FAMILIAL: "Familial", ALIMENTAIRE: "Alimentaire", REVENDEUR: "Revendeur",
+  URGENCE: "Urgence", EPARGNE_PRODUIT: "Épargne-Produit", FIDELITE: "Fidélité",
+};
 
 // ─── Helpers graphiques ───────────────────────────────────────────────────────
 
@@ -219,7 +230,12 @@ export default function AfriGesDashboard() {
         rows: [
           { indicateur: "Clients actifs", valeur: d.clientsActifs, evolution: d.comparaisons?.clients ? `${d.comparaisons.clients.positif ? "+" : ""}${d.comparaisons.clients.pct}%` : "" },
           { indicateur: "Souscriptions actives", valeur: d.souscriptionsActives, evolution: d.comparaisons?.packs ? `${d.comparaisons.packs.positif ? "+" : ""}${d.comparaisons.packs.pct}%` : "" },
-          { indicateur: "Packs total", valeur: d.packsTotal, evolution: "" },
+          ...(d.souscriptionsActivesParType ?? []).map(p => ({ indicateur: `Souscriptions actives — ${TYPE_PACK_LABELS[p.type] ?? p.type}`, valeur: p.nombre, evolution: "" })),
+          { indicateur: "Crédits en cours — nombre", valeur: d.creditsEnCours?.nombre ?? 0, evolution: "" },
+          { indicateur: "Crédits en cours — montant total", valeur: d.creditsEnCours?.montantTotal ?? 0, evolution: "" },
+          { indicateur: "Crédits en cours — reste dû", valeur: d.creditsEnCours?.soldeRestant ?? 0, evolution: "" },
+          { indicateur: "Total collecté (packs)", valeur: d.totalCollecte ?? 0, evolution: "" },
+          { indicateur: "Total recouvrement (crédits)", valeur: d.totalRecouvrement ?? 0, evolution: "" },
           { indicateur: "Versements — nombre", valeur: d.versementsTotal.count, evolution: d.comparaisons?.versements ? `${d.comparaisons.versements.positif ? "+" : ""}${d.comparaisons.versements.pct}%` : "" },
           { indicateur: "Versements — montant", valeur: d.versementsTotal.montant, evolution: "" },
         ],
@@ -343,7 +359,8 @@ export default function AfriGesDashboard() {
           { indicateur: "Clients débiteurs", valeur: dec.clientsDebiteurs },
           { indicateur: "Créances totales", valeur: dec.creancesTotales },
           { indicateur: "Retards critiques", valeur: dec.retardsCritiques },
-          { indicateur: "Montant collecté ce jour", valeur: dec.montantCollecteJour },
+          { indicateur: "Collecté hier", valeur: dec.montantCollecteHier ?? 0 },
+          { indicateur: "Attendu aujourd'hui", valeur: dec.cashAttendu },
           { indicateur: "Taux de remboursement (%)", valeur: dec.tauxRemboursement },
           { indicateur: "Encours global", valeur: dec.encoursGlobal },
           { indicateur: "Cash attendu", valeur: dec.cashAttendu },
@@ -483,9 +500,18 @@ export default function AfriGesDashboard() {
             <div className="grid grid-cols-2 @4xl:grid-cols-4 gap-3 sm:gap-5">
               {[
                 { label: t('dash_clients_actifs'), help: t('dash_help_clients_actifs'), raw: d?.clientsActifs, icon: Users, comp: d?.comparaisons?.clients, accent: 'primary' as const },
-                { label: t('dash_souscriptions_actives'), help: t('dash_help_souscriptions_actives'), raw: d?.souscriptionsActives, icon: Layers, comp: d?.comparaisons?.packs, accent: 'brand' as const },
-                { label: t('dash_packs_total'), help: t('dash_help_packs_total'), raw: d?.packsTotal, icon: Package, comp: null, accent: 'neutral' as const },
-                { label: t('dash_versements_total'), help: t('dash_help_versements_total'), raw: d?.versementsTotal.montant, icon: Wallet, comp: d?.comparaisons?.versements, montant: true, accent: 'success' as const },
+                {
+                  label: t('dash_souscriptions_actives'), help: t('dash_help_souscriptions_actives'), raw: d?.souscriptionsActives, icon: Layers, comp: d?.comparaisons?.packs, accent: 'warning' as const,
+                  sub: (d?.souscriptionsActivesParType ?? []).map(p => `${TYPE_PACK_LABELS[p.type] ?? p.type} : ${p.nombre}`).join(' · ') || undefined,
+                },
+                {
+                  label: t('dash_credits_en_cours'), help: t('dash_help_credits_en_cours'), raw: d?.creditsEnCours?.nombre, icon: CreditCard, comp: null, accent: 'neutral' as const,
+                  sub: d?.creditsEnCours ? `${formatCurrency(d.creditsEnCours.montantTotal)} · reste dû ${formatCurrency(d.creditsEnCours.soldeRestant)}` : undefined,
+                },
+                {
+                  label: t('dash_versements_total'), help: t('dash_help_versements_total'), raw: d?.totalCollecte, icon: Wallet, comp: d?.comparaisons?.versements, montant: true, accent: 'success' as const,
+                  sub: d ? `Recouvrement : ${formatCurrency(d.totalRecouvrement ?? 0)}` : undefined,
+                },
               ].map((item) => (
                 <KpiCard
                   key={item.label}
@@ -495,6 +521,7 @@ export default function AfriGesDashboard() {
                   format={item.montant ? formatCurrency : undefined}
                   icon={<item.icon size={18} />}
                   accent={item.accent}
+                  sub={item.sub}
                   evolutionPct={item.comp ? Number(item.comp.pct) * (item.comp.positif ? 1 : -1) : undefined}
                 />
               ))}
@@ -918,7 +945,7 @@ export default function AfriGesDashboard() {
             </div>
 
             {/* 8.1 — KPIs créances & collecte */}
-            <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 @3xl:grid-cols-5 gap-3 sm:gap-4">
               {[
                 {
                   label: t('dash_clients_debiteurs'),
@@ -945,17 +972,26 @@ export default function AfriGesDashboard() {
                   grad: 'bg-amber-600 hover:shadow-amber-300/60',
                 },
                 {
-                  label: t('dash_collecte_jour'),
-                  help: t('dash_help_collecte_jour'),
-                  value: dec ? formatCurrency(dec.montantCollecteJour) : '—',
+                  label: t('dash_collecte_hier'),
+                  help: t('dash_help_collecte_hier'),
+                  value: dec ? formatCurrency(dec.montantCollecteHier ?? 0) : '—',
                   icon: Wallet,
                   border: 'border-emerald-800',
                   grad: 'bg-emerald-700 hover:shadow-emerald-300/60',
                 },
+                {
+                  label: t('dash_attendu_jour'),
+                  help: t('dash_help_attendu_jour'),
+                  value: dec ? formatCurrency(dec.cashAttendu) : '—',
+                  icon: Target,
+                  border: 'border-sky-800',
+                  grad: 'bg-sky-700 hover:shadow-sky-300/60',
+                  wide: true,
+                },
               ].map((kpi) => {
                 const Icon = kpi.icon;
                 return (
-                  <div key={kpi.label} className={`relative overflow-hidden min-w-0 ${kpi.grad} rounded-2xl p-4 sm:p-5 shadow-sm border ${kpi.border} transition-all duration-300 hover:-translate-y-1 hover:shadow-xl`}>
+                  <div key={kpi.label} className={`${'wide' in kpi && kpi.wide ? 'col-span-2 @3xl:col-span-1 ' : ''}relative overflow-hidden min-w-0 ${kpi.grad} rounded-2xl p-4 sm:p-5 shadow-sm border ${kpi.border} transition-all duration-300 hover:-translate-y-1 hover:shadow-xl`}>
                     <div className="flex items-start justify-between mb-3">
                       <div className="bg-white/20 p-2.5 rounded-xl">
                         <Icon size={18} className="text-white" />

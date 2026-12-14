@@ -6,6 +6,26 @@ const VENTE_EXCLUES = ["ANNULEE", "BROUILLON"] as const;
 
 // ─── Dashboard Décisionnel (Module 8) ────────────────────────────────────────
 
+/** Cash réellement encaissé sur [start, end] : packs payés + remboursements confirmés + ventes (net). */
+async function cashEncaisseEntre(start: Date, end: Date): Promise<number> {
+  const [versements, remboursements, ventes] = await Promise.all([
+    prisma.versementPack.aggregate({
+      where: { statut: "PAYE", datePaiement: { gte: start, lte: end } },
+      _sum: { montant: true },
+    }),
+    prisma.remboursementCredit.aggregate({
+      where: { statut: "CONFIRME", dateRemboursement: { gte: start, lte: end } },
+      _sum: { montant: true },
+    }),
+    prisma.venteDirecte.aggregate({
+      where: { createdAt: { gte: start, lte: end }, statut: { notIn: [...VENTE_EXCLUES] } },
+      _sum: { montantPaye: true, monnaieRendue: true },
+    }),
+  ]);
+  const ventesNet = Number(ventes._sum.montantPaye ?? 0) - Number(ventes._sum.monnaieRendue ?? 0);
+  return Number(versements._sum.montant ?? 0) + Number(remboursements._sum.montant ?? 0) + Math.max(0, ventesNet);
+}
+
 export async function getDashboardDecisionnel() {
   const now = new Date();
 
@@ -14,6 +34,9 @@ export async function getDashboardDecisionnel() {
   // seule" (ex. "2026-07-28") que JS interprète toujours comme minuit UTC.
   const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
   const todayEnd   = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59, 999));
+  // Bornes "hier" (UTC) — le décisionnel affiche le collecté de la veille (journée close)
+  const hierStart  = new Date(todayStart.getTime() - 86_400_000);
+  const hierEnd    = new Date(todayStart.getTime() - 1);
 
   // Bornes "30 derniers jours" pour classement agents
   const since30 = new Date(now);
@@ -33,6 +56,7 @@ export async function getDashboardDecisionnel() {
     creancesARisque,
     cashAttenduAgg,
     encoursRIAAgg,
+    montantCollecteHier,
   ] = await Promise.all([
     // Clients avec au moins un crédit actif (solde > 0)
     prisma.client.count({
@@ -113,6 +137,9 @@ export async function getDashboardDecisionnel() {
       where: { statut: { in: ["ACTIF", "EN_RETARD"] } },
       _sum: { encours: true },
     }),
+
+    // Collecté hier : même composition que le cash du jour (packs + crédits + ventes)
+    cashEncaisseEntre(hierStart, hierEnd),
   ]);
 
   const ventesCashJour =
@@ -203,6 +230,7 @@ export async function getDashboardDecisionnel() {
     creancesTotales: creancesCredit,
     retardsCritiques,
     montantCollecteJour,
+    montantCollecteHier,
     tauxRemboursement,
     agentsPerformants,
     // 8.2 — encours global = créances clients + financements RIA (les comptes
@@ -243,11 +271,33 @@ export async function getDashboardAdmin(period: number = 30) {
 
   // ── 1. Compteurs principaux ──────────────────────────────────────────────
 
-  const [clientsActifs, souscriptionsActives, packsTotal] = await Promise.all([
+  const [clientsActifs, souscriptionsActives, packsTotal, souscParPack, creditsEnCoursAgg] = await Promise.all([
     prisma.client.count({ where: { etat: MemberStatus.ACTIF } }),
     prisma.souscriptionPack.count({ where: { statut: "ACTIF" } }),
     prisma.pack.count(),
+    // Souscriptions actives ventilées par type de pack (Familial, Alimentaire…)
+    prisma.souscriptionPack.groupBy({ by: ["packId"], where: { statut: "ACTIF" }, _count: { _all: true } }),
+    // Crédits en cours (actifs + en retard) : nombre, montant total octroyé et reste dû
+    prisma.creditClient.aggregate({
+      where: { statut: { in: ["ACTIF", "EN_RETARD"] } },
+      _count: { _all: true },
+      _sum: { montantTotal: true, soldeRestant: true },
+    }),
   ]);
+
+  const packsTypes = souscParPack.length
+    ? await prisma.pack.findMany({ where: { id: { in: souscParPack.map((g) => g.packId) } }, select: { id: true, type: true } })
+    : [];
+  const typeParPack = new Map(packsTypes.map((p) => [p.id, p.type]));
+  const parType = new Map<string, number>();
+  for (const g of souscParPack) {
+    const type = typeParPack.get(g.packId);
+    if (!type) continue;
+    parType.set(type, (parType.get(type) ?? 0) + g._count._all);
+  }
+  const souscriptionsActivesParType = [...parType.entries()]
+    .map(([type, nombre]) => ({ type, nombre }))
+    .sort((a, b) => b.nombre - a.nombre);
 
   // ── 2. Séries & encaissements (crédits + ventes + packs) ─────────────────
   // On ne se centre PLUS sur les packs : la courbe met en avant les crédits
@@ -256,7 +306,7 @@ export async function getDashboardAdmin(period: number = 30) {
   const [remboursements, ventes, versementsPacks] = await Promise.all([
     prisma.remboursementCredit.findMany({
       where: { dateRemboursement: { gte: prevSince } },
-      select: { dateRemboursement: true, montant: true },
+      select: { dateRemboursement: true, montant: true, statut: true },
     }),
     prisma.venteDirecte.findMany({
       where: { createdAt: { gte: prevSince }, statut: { notIn: [...VENTE_EXCLUES] } },
@@ -264,7 +314,7 @@ export async function getDashboardAdmin(period: number = 30) {
     }),
     prisma.versementPack.findMany({
       where: { datePaiement: { gte: prevSince } },
-      select: { datePaiement: true, montant: true },
+      select: { datePaiement: true, montant: true, statut: true },
     }),
   ]);
 
@@ -273,11 +323,15 @@ export async function getDashboardAdmin(period: number = 30) {
   const ventesMap: Record<string, number> = {};
   // Cumuls encaissements (cash net) période courante vs précédente.
   let encCurr = 0, encPrev = 0, nbCurr = 0;
+  // Carte « Versements » : total collecté (packs payés) et total recouvrement
+  // (remboursements crédits confirmés) de la période, affichés séparément.
+  let collecteCurr = 0, recouvrementCurr = 0;
 
   const inCurr = (d: Date) => d >= since;
 
   for (const r of remboursements) {
     const m = Number(r.montant);
+    if (inCurr(r.dateRemboursement) && r.statut === "CONFIRME") recouvrementCurr += m;
     if (inCurr(r.dateRemboursement)) {
       rembMap[jour(r.dateRemboursement)] = (rembMap[jour(r.dateRemboursement)] ?? 0) + m;
       encCurr += m; nbCurr += 1;
@@ -293,6 +347,7 @@ export async function getDashboardAdmin(period: number = 30) {
   }
   for (const p of versementsPacks) {
     const m = Number(p.montant);
+    if (inCurr(p.datePaiement) && p.statut === "PAYE") collecteCurr += m;
     if (inCurr(p.datePaiement)) { encCurr += m; nbCurr += 1; }
     else { encPrev += m; }
   }
@@ -331,6 +386,14 @@ export async function getDashboardAdmin(period: number = 30) {
     clientsActifs,
     souscriptionsActives,
     packsTotal,
+    souscriptionsActivesParType,
+    creditsEnCours: {
+      nombre:        creditsEnCoursAgg._count._all,
+      montantTotal:  Math.round(Number(creditsEnCoursAgg._sum.montantTotal ?? 0)),
+      soldeRestant:  Math.round(Number(creditsEnCoursAgg._sum.soldeRestant ?? 0)),
+    },
+    totalCollecte:     Math.round(collecteCurr),
+    totalRecouvrement: Math.round(recouvrementCurr),
     // Encaissements réels de la période (crédits remboursés + ventes cash + packs)
     versementsTotal: { count: nbCurr, montant: Math.round(encCurr) },
     evolutionVersements,   // série 1 : crédits remboursés / jour

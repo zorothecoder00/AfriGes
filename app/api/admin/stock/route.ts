@@ -169,6 +169,8 @@ export async function GET(req: Request) {
     const where: any = { produit: { actif: true } };
     if (pdvId)     where.pointDeVenteId = Number(pdvId);
     if (enRupture) where.quantite = 0;
+    // Sélecteur de vente : uniquement les produits en stock sur le PDV
+    if (searchParams.get("disponible") === "true") where.quantite = { gt: 0 };
     if (search)    where.produit = { ...where.produit, OR: [
       { nom:       { contains: search, mode: "insensitive" } },
       { reference: { contains: search, mode: "insensitive" } },

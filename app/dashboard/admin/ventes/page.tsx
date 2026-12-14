@@ -5,7 +5,7 @@ import RetourLien from "@/components/RetourLien";
 import {
   Plus, Search, Download, ShoppingCart, TrendingUp, DollarSign,
   Users, Calendar, CheckCircle, XCircle, ChevronRight, AlertCircle,
-  Layers, Truck, Package, Store, Trash2, CreditCard, Receipt,
+  Layers, Truck, Package, Store, Trash2, CreditCard, Receipt, Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
 import FactureModal from '@/components/FactureModal';
@@ -164,7 +164,9 @@ export default function VentesPage() {
   const [stockPdv, setStockPdv]                     = useState<StockItem[]>([]);
   const [stockLoading, setStockLoading]             = useState(false);
   const [lignes, setLignes]                         = useState<LigneVente[]>([]);
-  const [produitSelectId, setProduitSelectId]       = useState('');
+  // Recherche produit côté serveur (catalogues de milliers de produits) : 20 résultats max
+  const [produitSearch, setProduitSearch]           = useState('');
+  const PRODUITS_PAR_RECHERCHE = 20;
 
   // Step 3 – paiement
   const [modePaiement, setModePaiement]             = useState('ESPECES');
@@ -377,10 +379,12 @@ export default function VentesPage() {
   };
 
   // ── Chargement stock du PDV sélectionné ───────────────────────────────────
-  const loadStockPdv = useCallback(async (pdvId: string) => {
+  const loadStockPdv = useCallback(async (pdvId: string, search = '') => {
     setStockLoading(true);
     try {
-      const res = await fetch(`/api/admin/stock?pdvId=${pdvId}&limit=200`);
+      const q = new URLSearchParams({ pdvId, limit: String(PRODUITS_PAR_RECHERCHE), disponible: 'true' });
+      if (search.trim()) q.set('search', search.trim());
+      const res = await fetch(`/api/admin/stock?${q.toString()}`);
       const data = await res.json();
       setStockPdv((data.data ?? []).filter((s: StockItem) => s.quantite > 0));
     } catch {
@@ -413,16 +417,22 @@ export default function VentesPage() {
     setCampagneId('');
   };
 
+  // Recherche produit (debounce 300 ms) pendant l'étape 2
+  useEffect(() => {
+    if (!venteModalOpen || venteStep !== 2 || !selectedPdvId) return;
+    const t = setTimeout(() => { loadStockPdv(selectedPdvId, produitSearch); }, 300);
+    return () => clearTimeout(t);
+  }, [produitSearch, venteModalOpen, venteStep, selectedPdvId, loadStockPdv]);
+
   const goToStep2 = async () => {
     if (!selectedPdvId) return;
+    setProduitSearch('');
     await loadStockPdv(selectedPdvId);
     setVenteStep(2);
   };
 
-  const addLigne = () => {
-    if (!produitSelectId) return;
-    const stock = stockPdv.find(s => s.produitId === Number(produitSelectId));
-    if (!stock || lignes.find(l => l.produitId === Number(produitSelectId))) return;
+  const addLigne = (stock: StockItem) => {
+    if (lignes.find(l => l.produitId === stock.produitId)) return;
     // stockDispo = quantite réellement disponible (hors réservations)
     const dispoReel = Math.max(0, stock.quantite - (stock.quantiteReservee ?? 0));
     setLignes(ls => [...ls, {
@@ -455,25 +465,7 @@ export default function VentesPage() {
   };
 
   const goToStep3 = () => {
-    let effectiveLignes = lignes;
-    // Si un produit est sélectionné dans le dropdown mais pas encore ajouté, l'ajouter automatiquement
-    if (produitSelectId) {
-      const stock = stockPdv.find(s => s.produitId === Number(produitSelectId));
-      if (stock && !lignes.find(l => l.produitId === Number(produitSelectId))) {
-        const dispoReel = Math.max(0, stock.quantite - (stock.quantiteReservee ?? 0));
-        const newLigne: LigneVente = {
-          produitId:    stock.produitId,
-          nom:          stock.produit.nom,
-          quantite:     1,
-          prixUnitaire: stock.produit.prixDetail ?? Number(stock.produit.prixUnitaire),
-          prixAchat:    stock.produit.prixAchat != null ? Number(stock.produit.prixAchat) : null,
-          stockDispo:   dispoReel,
-        };
-        effectiveLignes = [...lignes, newLigne];
-        setLignes(effectiveLignes);
-        setProduitSelectId('');
-      }
-    }
+    const effectiveLignes = lignes;
     if (effectiveLignes.length === 0) return;
     const total = effectiveLignes.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
     setMontantPaye(String(total));
@@ -805,11 +797,20 @@ export default function VentesPage() {
                     </button>
                   </div>
 
-                  {/* Sélecteur produit */}
-                  <div className="flex gap-2">
-                    <select value={produitSelectId} onChange={e => setProduitSelectId(e.target.value)}
-                      className="flex-1 px-3 py-2.5 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm">
-                      <option value="">Choisir un produit…</option>
+                  {/* Sélecteur produit : recherche serveur, 20 résultats max */}
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                      <input
+                        type="text"
+                        value={produitSearch}
+                        onChange={e => setProduitSearch(e.target.value)}
+                        placeholder="Rechercher un produit (nom, référence, catégorie)…"
+                        className="w-full pl-9 pr-9 py-2.5 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm"
+                      />
+                      {stockLoading && <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-400" />}
+                    </div>
+                    <div className="border border-slate-200 rounded-xl max-h-60 overflow-y-auto overscroll-contain divide-y divide-slate-100">
                       {stockPdv
                         .filter(s => !lignes.find(l => l.produitId === s.produitId))
                         .map(s => {
@@ -819,21 +820,31 @@ export default function VentesPage() {
                           if ((s.quantiteEnTransit ?? 0)  > 0) parts.push(`transit : ${s.quantiteEnTransit}`);
                           if ((s.quantiteEndommagee ?? 0) > 0) parts.push(`endom. : ${s.quantiteEndommagee}`);
                           return (
-                            <option key={s.produitId} value={s.produitId}>
-                              {s.produit.nom} — {formatCurrency(s.produit.prixUnitaire)} · {parts.join(' · ')}
-                            </option>
+                            <button key={s.produitId} type="button" onClick={() => addLigne(s)}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-primary-50 transition-colors">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-slate-800 truncate">{s.produit.nom}</p>
+                                <p className="text-xs text-slate-500 truncate">
+                                  {s.produit.reference ? `${s.produit.reference} · ` : ''}{formatCurrency(s.produit.prixUnitaire)} · {parts.join(' · ')}
+                                </p>
+                              </div>
+                              <Plus size={16} className="text-primary-600 flex-shrink-0" />
+                            </button>
                           );
                         })}
-                    </select>
-                    <button type="button" onClick={addLigne} disabled={!produitSelectId}
-                      className="px-4 py-2.5 bg-primary-600 text-white rounded-xl hover:bg-primary-700 disabled:opacity-50 transition-colors">
-                      <Plus size={16} />
-                    </button>
+                      {!stockLoading && stockPdv.length === 0 && (
+                        <p className="text-center text-slate-400 text-sm py-4">
+                          {produitSearch.trim() ? 'Aucun produit en stock ne correspond' : 'Aucun produit en stock sur ce PDV'}
+                        </p>
+                      )}
+                    </div>
+                    {stockPdv.length >= PRODUITS_PAR_RECHERCHE && (
+                      <p className="text-[11px] text-slate-400">
+                        {PRODUITS_PAR_RECHERCHE} premiers résultats affichés : précisez la recherche pour trouver les autres produits.
+                      </p>
+                    )}
                   </div>
 
-                  {stockPdv.length === 0 && (
-                    <p className="text-center text-slate-400 text-sm py-4">Aucun produit en stock sur ce PDV</p>
-                  )}
 
                   {/* Lignes */}
                   {lignes.length > 0 && (
@@ -888,7 +899,7 @@ export default function VentesPage() {
                       className="flex-1 py-2.5 border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 font-medium text-sm transition-colors">
                       Retour
                     </button>
-                    <button type="button" onClick={goToStep3} disabled={lignes.length === 0 && !produitSelectId}
+                    <button type="button" onClick={goToStep3} disabled={lignes.length === 0}
                       className="flex-1 py-2.5 bg-primary-600 text-white rounded-xl hover:bg-primary-700 disabled:opacity-60 font-medium text-sm flex items-center justify-center gap-2 transition-colors">
                       Suivant <ChevronRight size={16} />
                     </button>

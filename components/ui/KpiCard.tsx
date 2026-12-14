@@ -97,7 +97,7 @@ export default function KpiCard({
         {label}
         {help && <InfoTooltip text={help} />}
       </p>
-      {sub && <p className={`text-xs mt-0.5 truncate ${solid ? "text-white/70" : "text-slate-400 dark:text-slate-500"}`}>{sub}</p>}
+      {sub && <p title={sub} className={`text-xs mt-0.5 line-clamp-2 [overflow-wrap:anywhere] ${solid ? "text-white/70" : "text-slate-400 dark:text-slate-500"}`}>{sub}</p>}
     </div>
   );
 }
