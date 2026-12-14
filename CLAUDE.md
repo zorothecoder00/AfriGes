@@ -147,6 +147,16 @@ de reconstruire le contexte à chaque session. Voir aussi `README.md` (stack/API
 - Scan agent QR sans login (`/scan/[token]`, jeton opaque `User.scanTokenTournee`).
 - Paramètres compte self-service (photo, email compat Google, coordonnées, mot de passe).
 - Admin PDV & souscriptions (pages/API PDV, stock grand/par PDV, gestionnaires/clients par PDV).
+- Caissier — modification complète d'un crédit de son PDV (client, montant total, date de début,
+  durée/échéance, garantie, observations) depuis l'Historique ou la liste des crédits
+  (`PATCH /api/caissier/credits/[id]`) ; garde-fous RIA / compte courant / déjà-payé, notif Admin+RVC.
+  Les écritures comptables ne sont pas déplacées en cas de changement de client.
+- Vente admin : sélecteur produit = recherche serveur (20 résultats, `/api/admin/stock?disponible=true`) ;
+  l'API stock plafonne `limit` à 100.
+- Tableau de bord admin (2026-12) : décisionnel « Collecté hier » + « Attendu aujourd'hui » ;
+  souscriptions actives par type de pack (jaune) ; « Crédits en cours » (nombre, montant, reste dû) ;
+  carte Versements = packs seuls + recouvrement crédits en dessous. **Ne pas mélanger packs et ventes
+  directes dans cette carte** (refus explicite de l'utilisateur).
 
 ### En cours / partiels
 - **Approvisionnement & Supply Chain** — CDC 19 sections. Livré : fournisseurs enrichis, RFQ +
