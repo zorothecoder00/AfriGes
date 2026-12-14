@@ -30,6 +30,7 @@ import { usePageAccess } from "@/hooks/usePageAccess";
 import { groupByMonth } from "@/lib/groupByMonth";
 import { MonthGroupHeaderRow, useCollapsedMonths } from "@/components/MonthGroupHeaderRow";
 import { CreditRappelInfo } from "@/components/CreditRappelInfo";
+import { ClientSearchSelect } from "@/components/ClientSearchSelect";
 import BordereauRemboursement, { type BordereauCredit, type BordereauClient } from "@/components/BordereauRemboursement";
 import Portal from "@/components/ui/Portal";
 
@@ -874,8 +875,9 @@ export default function CaissierPage() {
   const [showProForma,         setShowProForma]         = useState(false);
 
   // ── Modification durée / date d'un crédit ─────────────────────────────────
-  const [dureeCredit,  setDureeCredit]  = useState<{ id: number; reference: string; clientNom: string; statut: string; montantTotal: number; montantRembourse: number; soldeRestant: number; dureeJours: number; dateDebut: string } | null>(null);
-  const [dureeForm,    setDureeForm]    = useState({ dureeJours: "", dateDebut: "" });
+  const [dureeCredit,  setDureeCredit]  = useState<{ id: number; reference: string; clientId: number; clientNom: string; statut: string; formule: string | null; montantTotal: number; montantRembourse: number; soldeRestant: number; dureeJours: number; dateDebut: string; garantie: string; observations: string } | null>(null);
+  const [dureeForm,    setDureeForm]    = useState({ clientId: 0, clientNom: "", montantTotal: "", dureeJours: "", dateDebut: "", dateEcheanceFin: "", garantie: "", observations: "" });
+  const [creditEditLoadingId, setCreditEditLoadingId] = useState<number | null>(null);
   const [dureeLoading, setDureeLoading] = useState(false);
   const [dureeError,   setDureeError]   = useState("");
   const [facturesPage,         setFacturesPage]         = useState(1);
@@ -1346,28 +1348,61 @@ export default function CaissierPage() {
     finally { setBordereauLoadingId(null); }
   };
 
-  // ── Édition durée / date du crédit ──────────────────────────────────────────
-  const openDureeEdit = (c: NonNullable<typeof creditsRes>["data"][number]) => {
-    setDureeForm({ dureeJours: String(c.dureeJours), dateDebut: c.dateDebut ? c.dateDebut.slice(0, 10) : "" });
-    setDureeError("");
-    setDureeCredit({
-      id: c.id, reference: c.reference, clientNom: `${c.client.prenom} ${c.client.nom}`, statut: c.statut,
-      montantTotal: c.montantTotal, montantRembourse: c.montantRembourse, soldeRestant: c.soldeRestant,
-      dureeJours: c.dureeJours, dateDebut: c.dateDebut,
-    });
+  // ── Modification d'un crédit (client, montant, dates, échéance…) ─────────────
+  // Ouvrable depuis la liste des crédits ET depuis l'historique des encaissements.
+  const isoJour = (d: string | null | undefined) => (d ? d.slice(0, 10) : "");
+  const ajouterJours = (iso: string, n: number) => {
+    if (!iso || !n) return "";
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const ecartJours = (debut: string, fin: string) =>
+    debut && fin ? Math.round((new Date(`${fin}T00:00:00Z`).getTime() - new Date(`${debut}T00:00:00Z`).getTime()) / 86_400_000) : 0;
+
+  const openCreditEdit = async (creditId: number) => {
+    setCreditEditLoadingId(creditId);
+    try {
+      const r = await fetch(`/api/caissier/credits/${creditId}`);
+      const j = await r.json();
+      if (!r.ok) { toast.error(j.error || "Impossible de charger le crédit"); return; }
+      const c = j.data;
+      if (c.statut === "REJETE" || c.statut === "ANNULE") { toast.error("Un crédit rejeté ou annulé ne peut plus être modifié"); return; }
+      const clientNom = `${c.client.prenom} ${c.client.nom}`;
+      const debut = isoJour(c.dateDebut);
+      setDureeCredit({
+        id: c.id, reference: c.reference, clientId: c.client.id, clientNom, statut: c.statut, formule: c.formule ?? null,
+        montantTotal: Number(c.montantTotal), montantRembourse: Number(c.montantRembourse), soldeRestant: Number(c.soldeRestant),
+        dureeJours: c.dureeJours, dateDebut: c.dateDebut, garantie: c.garantie ?? "", observations: c.observations ?? "",
+      });
+      setDureeForm({
+        clientId: c.client.id, clientNom, montantTotal: String(Number(c.montantTotal)),
+        dureeJours: String(c.dureeJours), dateDebut: debut, dateEcheanceFin: ajouterJours(debut, c.dureeJours),
+        garantie: c.garantie ?? "", observations: c.observations ?? "",
+      });
+      setDureeError("");
+    } catch { toast.error("Erreur réseau"); }
+    finally { setCreditEditLoadingId(null); }
   };
 
   const saveDuree = async () => {
     if (!dureeCredit) return;
     const payload: Record<string, unknown> = {};
-    if (dureeForm.dureeJours !== String(dureeCredit.dureeJours)) {
-      if (!dureeForm.dureeJours || Number(dureeForm.dureeJours) < 1) { setDureeError("La durée doit être d'au moins 1 jour"); return; }
+    if (dureeForm.clientId && dureeForm.clientId !== dureeCredit.clientId) payload.clientId = dureeForm.clientId;
+    const montant = Number(dureeForm.montantTotal);
+    if (!dureeForm.montantTotal || !(montant > 0)) { setDureeError("Le montant total doit être positif"); return; }
+    if (Math.abs(montant - dureeCredit.montantTotal) >= 0.01) {
+      if (montant + 0.01 < dureeCredit.montantRembourse) { setDureeError("Le montant total ne peut pas être inférieur au déjà remboursé"); return; }
+      payload.montantTotal = montant;
+    }
+    if (!dureeForm.dateDebut) { setDureeError("Date de début requise"); return; }
+    if (dureeForm.dateDebut !== isoJour(dureeCredit.dateDebut)) payload.dateDebut = dureeForm.dateDebut;
+    if (!dureeCredit.formule && dureeForm.dureeJours !== String(dureeCredit.dureeJours)) {
+      if (!dureeForm.dureeJours || Number(dureeForm.dureeJours) < 1) { setDureeError("La durée doit être d'au moins 1 jour (échéance après la date de début)"); return; }
       payload.dureeJours = Number(dureeForm.dureeJours);
     }
-    if (dureeForm.dateDebut !== (dureeCredit.dateDebut ? dureeCredit.dateDebut.slice(0, 10) : "")) {
-      if (!dureeForm.dateDebut) { setDureeError("Date de début requise"); return; }
-      payload.dateDebut = dureeForm.dateDebut;
-    }
+    if (dureeForm.garantie !== dureeCredit.garantie) payload.garantie = dureeForm.garantie || null;
+    if (dureeForm.observations !== dureeCredit.observations) payload.observations = dureeForm.observations || null;
     if (Object.keys(payload).length === 0) { setDureeError("Aucune modification"); return; }
     setDureeLoading(true);
     setDureeError("");
@@ -1376,7 +1411,10 @@ export default function CaissierPage() {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       const j = await r.json();
-      if (r.ok) { toast.success("Durée du crédit mise à jour"); setDureeCredit(null); refetchCredits(); }
+      if (r.ok) {
+        toast.success("Crédit mis à jour");
+        setDureeCredit(null); refetchCredits(); refetchHistoEnc(); refetchDashboard();
+      }
       else setDureeError(j.error || "Erreur");
     } catch { setDureeError("Erreur réseau"); }
     finally { setDureeLoading(false); }
@@ -1783,10 +1821,10 @@ export default function CaissierPage() {
       {dureeCredit && (
         <Portal>
         <div className="modal-overlay bg-black/50 z-[200]">
-          <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-md shadow-xl">
+          <div className="bg-white rounded-2xl modal-panel overflow-y-auto overscroll-contain w-full max-w-lg shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                <Pencil className="w-5 h-5 text-amber-600" /> Modifier la durée du crédit
+                <Pencil className="w-5 h-5 text-amber-600" /> Modifier le crédit
               </h3>
               <button onClick={() => setDureeCredit(null)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
             </div>
@@ -1807,22 +1845,66 @@ export default function CaissierPage() {
               {dureeCredit.montantRembourse > 0 && (
                 <div className="bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 text-xs text-orange-700 flex items-start gap-2">
                   <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-                  Ce crédit a déjà des remboursements : l&apos;échéancier sera régénéré et le déjà-payé réimputé (montant total et solde restant inchangés).
+                  Ce crédit a déjà des remboursements ({formatCurrency(dureeCredit.montantRembourse)}) : l&apos;échéancier sera régénéré et le déjà-payé réimputé. Le montant total ne peut pas descendre sous ce déjà-payé.
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Durée (jours) <span className="text-red-500">*</span></label>
-                  <input type="number" min={1} value={dureeForm.dureeJours}
-                    onChange={(e) => setDureeForm(f => ({ ...f, dureeJours: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400" />
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Client <span className="text-red-500">*</span></label>
+                <ClientSearchSelect
+                  apiBase="/api/caissier/clients"
+                  clientId={dureeForm.clientId}
+                  nom={dureeForm.clientNom}
+                  onSelect={(c) => setDureeForm(f => ({ ...f, clientId: c.id, clientNom: c.nom }))}
+                />
+                {dureeForm.clientId !== dureeCredit.clientId && (
+                  <p className="text-[11px] text-amber-700 mt-1">Le crédit, son solde dû et ses remboursements passeront sur ce client.</p>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Montant total (FCFA) <span className="text-red-500">*</span></label>
+                <input type="number" min={0} step="1" value={dureeForm.montantTotal}
+                  onChange={(e) => setDureeForm(f => ({ ...f, montantTotal: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                {Number(dureeForm.montantTotal) > 0 && Number(dureeForm.dureeJours) > 0 && (
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    ≈ {formatCurrency(Math.ceil(Number(dureeForm.montantTotal) / Number(dureeForm.dureeJours)))} / jour · reste à payer {formatCurrency(Math.max(0, Number(dureeForm.montantTotal) - dureeCredit.montantRembourse))}
+                  </p>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Date de début <span className="text-red-500">*</span></label>
                   <input type="date" value={dureeForm.dateDebut}
-                    onChange={(e) => setDureeForm(f => ({ ...f, dateDebut: e.target.value }))}
+                    onChange={(e) => setDureeForm(f => ({ ...f, dateDebut: e.target.value, dateEcheanceFin: ajouterJours(e.target.value, Number(f.dureeJours)) }))}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400" />
                 </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Durée (jours)</label>
+                  <input type="number" min={1} value={dureeForm.dureeJours} disabled={!!dureeCredit.formule}
+                    onChange={(e) => setDureeForm(f => ({ ...f, dureeJours: e.target.value, dateEcheanceFin: ajouterJours(f.dateDebut, Number(e.target.value)) }))}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-60" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Échéance finale</label>
+                  <input type="date" value={dureeForm.dateEcheanceFin} min={ajouterJours(dureeForm.dateDebut, 1)} disabled={!!dureeCredit.formule}
+                    onChange={(e) => setDureeForm(f => ({ ...f, dateEcheanceFin: e.target.value, dureeJours: String(ecartJours(f.dateDebut, e.target.value)) }))}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-60" />
+                </div>
+              </div>
+              {dureeCredit.formule && (
+                <p className="text-[11px] text-gray-500">Formule {dureeCredit.formule === "QUINZAINE" ? "Quinzaine" : "Trentaine"} : la durée est fixée par la formule ; seule la date de début déplace l&apos;échéance.</p>
+              )}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Garantie</label>
+                <input type="text" value={dureeForm.garantie}
+                  onChange={(e) => setDureeForm(f => ({ ...f, garantie: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Observations</label>
+                <textarea rows={2} value={dureeForm.observations}
+                  onChange={(e) => setDureeForm(f => ({ ...f, observations: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-amber-400" />
               </div>
             </div>
             <div className="flex justify-end gap-3 px-5 py-4 sticky bottom-0 bg-white flex-wrap border-t border-gray-100">
@@ -3662,6 +3744,16 @@ export default function CaissierPage() {
                               {it.type === "REMBOURSEMENT_CREDIT" && it.creditId != null && (
                                 <button onClick={() => setFactureCreditId(it.creditId!)} className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg" title="Facture crédit"><Receipt size={14} /></button>
                               )}
+                              {it.type === "REMBOURSEMENT_CREDIT" && it.creditId != null && (
+                                <button
+                                  onClick={() => openCreditEdit(it.creditId!)}
+                                  disabled={creditEditLoadingId === it.creditId}
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg disabled:opacity-40"
+                                  title="Modifier le crédit (client, montant, dates…)"
+                                >
+                                  {creditEditLoadingId === it.creditId ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
+                                </button>
+                              )}
                               {it.editable && <button onClick={() => openEditRemb(it)} className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg" title="Corriger le remboursement"><Pencil size={14} /></button>}
                               {it.editable && (
                                 <button
@@ -4268,9 +4360,10 @@ export default function CaissierPage() {
                                   <Clock size={12} /> Paiements
                                 </button>
                                 <button
-                                  onClick={() => openDureeEdit(c)}
-                                  className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                                  title="Modifier la durée"
+                                  onClick={() => openCreditEdit(c.id)}
+                                  disabled={creditEditLoadingId === c.id}
+                                  className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors disabled:opacity-50"
+                                  title="Modifier le crédit (client, montant, dates…)"
                                 >
                                   <Pencil size={13} />
                                 </button>
