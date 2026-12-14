@@ -214,6 +214,61 @@ export async function recevoirCommandeSite(c: CommandeSite) {
   }
 }
 
+/** Statuts où le bon d'une commande web peut encore être annulé (même règle que l'action ANNULER des BCC). */
+const ANNULABLES: StatutCommandeClient[] = ["SOUMISE", "EN_VALIDATION"];
+
+export type AnnulationSite =
+  | { resultat: "annulee" | "deja-annulee"; reference: string }
+  | { resultat: "inconnue" }
+  | { resultat: "refusee"; reference: string; statut: StatutCommandeClient };
+
+/**
+ * Site → AfriGes : la commande web a été annulée sur le site (par le client ou l'équipe).
+ * Son bon passe ANNULEE tant que le dépôt ne l'a pas prise en charge ; sinon l'annulation est
+ * refusée (le site ne l'annule pas non plus) et l'équipe est prévenue pour contacter le client.
+ */
+export async function annulerCommandeSite(number: string, motif: string): Promise<AnnulationSite> {
+  const reference = `${PREFIXE_WEB}${number}`;
+  const commande = await prisma.commandeClient.findUnique({
+    where: { reference },
+    select: { id: true, statut: true, agentId: true, pointDeVenteId: true, notes: true },
+  });
+  if (!commande) return { resultat: "inconnue" };
+  if (commande.statut === "ANNULEE" || commande.statut === "REJETEE") return { resultat: "deja-annulee", reference };
+  const pdv = await prisma.pointDeVente.findUnique({ where: { id: commande.pointDeVenteId }, select: { rpvId: true } });
+  const prevenir = async (tx: Prisma.TransactionClient, titre: string, message: string, priorite: PrioriteNotification) => {
+    await notifyAdmins(tx, { titre, message, priorite, actionUrl: `/dashboard/admin/commandes-client?detail=${commande.id}` });
+    if (pdv?.rpvId) await notify(tx, [pdv.rpvId], { titre, message, priorite, actionUrl: `/dashboard/user/responsablesVenteCredit/commandes-client?detail=${commande.id}` });
+  };
+  const precision = motif ? ` Motif : ${motif.slice(0, 300)}` : "";
+
+  // Changement conditionnel : une validation simultanée dans AfriGes l'emporte.
+  const annulee = ANNULABLES.includes(commande.statut)
+    ? await prisma.$transaction(async (tx) => {
+        const { count } = await tx.commandeClient.updateMany({
+          where: { id: commande.id, statut: { in: ANNULABLES } },
+          data: { statut: "ANNULEE", notes: [commande.notes, `Annulée sur le site AfriSime.${precision}`].filter(Boolean).join("\n") },
+        });
+        if (!count) return false;
+        await auditLog(tx, commande.agentId, "BCC_ANNULEE_SITE_AFRISIME", "CommandeClient", commande.id, motif ? { motif } : undefined);
+        await prevenir(tx, `Commande en ligne annulée (${reference})`, `Annulée sur le site AfriSime : plus rien à valider.${precision}`, PrioriteNotification.NORMAL);
+        return true;
+      })
+    : false;
+  if (annulee) return { resultat: "annulee", reference };
+
+  const { statut } = await prisma.commandeClient.findUniqueOrThrow({ where: { id: commande.id }, select: { statut: true } });
+  await prisma.$transaction((tx) =>
+    prevenir(
+      tx,
+      `Annulation refusée pour une commande en ligne (${reference})`,
+      `Le client ou l'équipe du site a demandé l'annulation, refusée car la commande est déjà ${statut}. Contactez le client.${precision}`,
+      PrioriteNotification.HAUTE,
+    ),
+  );
+  return { resultat: "refusee", reference, statut };
+}
+
 /** Statut AfriGes → statut du site. EN_VALIDATION : rien à signaler (déjà « confirmée » sur le site). */
 const STATUT_SITE: Partial<Record<StatutCommandeClient, string>> = {
   VALIDEE: "confirmee",
