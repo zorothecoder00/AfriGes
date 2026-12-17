@@ -6,8 +6,10 @@
  * AfriFlow lit ici les chiffres correspondants pour la période et le point de vente concernés,
  * afin que le contrôleur les voie sans ressaisie.
  *
- * LECTURE SEULE : rien n'est jamais écrit dans AfriGes depuis AfriFlow (pas de seconde écriture
- * de vente ou d'encaissement). Bases séparées, échange par API uniquement.
+ * LECTURE SEULE, à une exception près : la demande d'achat interne de réapprovisionnement
+ * (creerDemandeAchatAfriflow), créée seulement sur clic d'un responsable AfriFlow, toujours en
+ * validation pour le circuit achats d'AfriGes. Aucune vente ni aucun encaissement n'est jamais
+ * écrit depuis AfriFlow. Bases séparées, échange par API uniquement.
  *
  * Variable d'environnement :
  *   AFRIFLOW_ERP_SECRET  secret partagé = AFRIGES_API_KEY côté AfriFlow (Authorization: Bearer …)
@@ -19,11 +21,13 @@
  */
 
 import { timingSafeEqual } from "crypto";
-import { Prisma, StatutVenteDirecte } from "@prisma/client";
+import { Prisma, PrioriteNotification, StatutVenteDirecte } from "@prisma/client";
+import { auditLog, notifyRoles } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { PREFIXE_WEB } from "@/lib/siteAfrisimeCommandes";
+import { calculerBesoinsReappro } from "@/lib/mrpBesoins";
 
-export const SOURCES_AFRIFLOW = ["CAISSE", "VENTES", "STOCK", "CREDIT"] as const;
+export const SOURCES_AFRIFLOW = ["CAISSE", "VENTES", "STOCK", "CREDIT", "LIVRAISONS", "REAPPRO"] as const;
 export type SourceAfriflow = (typeof SOURCES_AFRIFLOW)[number];
 
 export type IndicateurAfriflow = {
@@ -33,7 +37,13 @@ export type IndicateurAfriflow = {
   unite: "FCFA" | "nombre" | "%";
   alerte?: boolean;
 };
-export type ListeAfriflow = { titre: string; vide: string; elements: { libelle: string; detail?: string; alerte?: boolean }[] };
+export type ListeAfriflow = {
+  titre: string;
+  vide: string;
+  elements: { libelle: string; detail?: string; alerte?: boolean }[];
+  /** Nombre total quand la liste est tronquée (elements.length < total). */
+  total?: number;
+};
 export type DonneesAfriflow = {
   source: SourceAfriflow;
   titre: string;
@@ -43,10 +53,16 @@ export type DonneesAfriflow = {
   indicateurs: IndicateurAfriflow[];
   listes: ListeAfriflow[];
   note?: string;
+  /** REAPPRO : demande d'achat AfriGes déjà créée depuis cette occurrence AfriFlow. */
+  demandeAchat?: { reference: string; statut: string } | null;
 };
 
 const JOUR_MS = 86_400_000;
 const LISTE_MAX = 10;
+/** Listes de travail (clients à relancer ou à visiter) : la liste complète, dans une limite raisonnable. */
+const LISTE_LONGUE = 300;
+/** Marqueur des demandes d'achat créées depuis AfriFlow (notes de la DAI), une par occurrence. */
+export const marqueurOccurrence = (occurrence: string) => `[AfriFlow:${occurrence}]`;
 
 /** Ventes réalisées (CA reconnu) — mêmes statuts que lib/rapportsCommerciaux.ts. */
 const STATUTS_VENTE_VALIDEE: StatutVenteDirecte[] = [
@@ -84,7 +100,7 @@ export async function pointsDeVenteAfriflow() {
   });
 }
 
-type Filtre = { du: Date; au: Date; pdv: { id: number; code: string; nom: string } | null };
+type Filtre = { du: Date; au: Date; pdv: { id: number; code: string; nom: string } | null; occurrence?: string | null };
 
 async function caisse({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "du" | "au" | "pointDeVente">> {
   const surPdv = pdv ? { pointDeVenteId: pdv.id } : {};
@@ -321,17 +337,37 @@ async function stock({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "du
   };
 }
 
+const CREDIT_CLIENT = {
+  id: true,
+  reference: true,
+  pointDeVenteId: true,
+  client: { select: { nom: true, prenom: true, telephone: true, quartier: true } },
+} satisfies Prisma.CreditClientSelect;
+
+/** « · téléphone · quartier (· point de vente) » pour les listes de recouvrement. */
+function contactClient(c: { client: { telephone: string; quartier: string | null }; pointDeVenteId: number | null }, nomsPdv: Map<number, string> | null) {
+  const pdv = nomsPdv && c.pointDeVenteId ? nomsPdv.get(c.pointDeVenteId) : null;
+  return [c.client.telephone, c.client.quartier, pdv].filter(Boolean).map((x) => ` · ${x}`).join("");
+}
+
 async function credit({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "du" | "au" | "pointDeVente">> {
   const surCredit = pdv ? { pointDeVenteId: pdv.id } : {};
   const enCours = { statut: { in: ["ACTIF", "EN_RETARD"] as ("ACTIF" | "EN_RETARD")[] }, ...surCredit };
   // Une échéance du jour n'est pas en retard avant la fin de la journée (Lomé = UTC).
   const debutJourAu = new Date(Date.UTC(au.getUTCFullYear(), au.getUTCMonth(), au.getUTCDate()));
-  const [encours, echeances, rembourse, aConfirmer, nouveaux, collectes] = await Promise.all([
+  const finJourAu = new Date(debutJourAu.getTime() + JOUR_MS);
+  const [encours, echeances, duJour, rembourse, aConfirmer, nouveaux, collectes] = await Promise.all([
     prisma.creditClient.aggregate({ where: enCours, _sum: { soldeRestant: true }, _count: { _all: true } }),
     prisma.echeanceCredit.findMany({
       where: { dateEcheance: { lt: debutJourAu }, statut: { in: ["EN_ATTENTE", "PARTIEL", "EN_RETARD"] }, credit: enCours },
-      select: { dateEcheance: true, montantDu: true, montantPaye: true, credit: { select: { id: true, reference: true, client: { select: { nom: true, prenom: true } } } } },
+      select: { dateEcheance: true, montantDu: true, montantPaye: true, credit: { select: CREDIT_CLIENT } },
       take: 20000,
+    }),
+    // Échéances du jour à collecter (préparation des tournées).
+    prisma.echeanceCredit.findMany({
+      where: { dateEcheance: { gte: debutJourAu, lt: finJourAu }, statut: { in: ["EN_ATTENTE", "PARTIEL", "EN_RETARD"] }, credit: enCours },
+      select: { montantDu: true, montantPaye: true, credit: { select: CREDIT_CLIENT } },
+      take: 5000,
     }),
     prisma.remboursementCredit.aggregate({
       where: { statut: "CONFIRME", dateRemboursement: { gte: du, lte: au }, ...(pdv ? { credit: surCredit } : {}) },
@@ -347,12 +383,16 @@ async function credit({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
     }),
   ]);
 
+  // Sans filtre de point de vente, chaque client est suivi du nom de son point de vente.
+  const nomsPdv = pdv
+    ? null
+    : new Map((await prisma.pointDeVente.findMany({ select: { id: true, nom: true } })).map((p) => [p.id, p.nom]));
   // Retards regroupés par crédit : reste dû et ancienneté de la plus vieille échéance impayée.
-  const parCredit = new Map<number, { reference: string; client: string; reste: number; plusAncienne: Date; nb: number }>();
+  const parCredit = new Map<number, { reference: string; client: string; contact: string; reste: number; plusAncienne: Date; nb: number }>();
   for (const e of echeances) {
     const reste = n(e.montantDu) - n(e.montantPaye);
     if (reste <= 0) continue;
-    const c = parCredit.get(e.credit.id) ?? { reference: e.credit.reference, client: nomClient(e.credit.client), reste: 0, plusAncienne: e.dateEcheance, nb: 0 };
+    const c = parCredit.get(e.credit.id) ?? { reference: e.credit.reference, client: nomClient(e.credit.client), contact: contactClient(e.credit, nomsPdv), reste: 0, plusAncienne: e.dateEcheance, nb: 0 };
     c.reste += reste;
     c.nb += 1;
     if (e.dateEcheance < c.plusAncienne) c.plusAncienne = e.dateEcheance;
@@ -360,6 +400,11 @@ async function credit({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
   }
   const retards = [...parCredit.values()].sort((a, b) => b.reste - a.reste);
   const montantRetard = retards.reduce((s, r) => s + r.reste, 0);
+  const aCollecter = duJour
+    .map((e) => ({ e, reste: n(e.montantDu) - n(e.montantPaye) }))
+    .filter((x) => x.reste > 0)
+    .sort((a, b) => nomClient(a.e.credit.client).localeCompare(nomClient(b.e.credit.client), "fr"));
+  const montantJour = aCollecter.reduce((s, x) => s + x.reste, 0);
   const prevu = n(collectes._sum.montantPrevu);
   const collecte = n(collectes._sum.montantCollecte);
   const joursRetard = (d: Date) => Math.max(1, Math.floor((au.getTime() - d.getTime()) / JOUR_MS));
@@ -372,6 +417,8 @@ async function credit({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
       { cle: "encours", label: "Encours (reste dû)", valeur: n(encours._sum.soldeRestant), unite: "FCFA" },
       { cle: "credits_en_retard", label: "Crédits avec échéances en retard", valeur: retards.length, unite: "nombre", alerte: retards.length > 0 },
       { cle: "montant_en_retard", label: "Montant des échéances en retard", valeur: montantRetard, unite: "FCFA", alerte: montantRetard > 0 },
+      { cle: "echeances_du_jour", label: "Échéances du jour à collecter", valeur: aCollecter.length, unite: "nombre" },
+      { cle: "montant_du_jour", label: "Montant à collecter aujourd'hui", valeur: montantJour, unite: "FCFA" },
       { cle: "remboursements", label: "Remboursements encaissés", valeur: n(rembourse._sum.montant), unite: "FCFA" },
       { cle: "nombre_remboursements", label: "Nombre de remboursements", valeur: rembourse._count._all, unite: "nombre" },
       { cle: "remboursements_a_confirmer", label: "Remboursements à confirmer en caisse", valeur: aConfirmer, unite: "nombre", alerte: aConfirmer > 0 },
@@ -384,17 +431,231 @@ async function credit({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
     ],
     listes: [
       {
-        titre: "Crédits en retard",
+        titre: "Clients en retard",
         vide: "Aucune échéance en retard.",
-        elements: retards.slice(0, LISTE_MAX).map((r) => ({
-          libelle: `${r.client} — ${r.reference}`,
+        total: retards.length,
+        elements: retards.slice(0, LISTE_LONGUE).map((r) => ({
+          libelle: `${r.client}${r.contact} — ${r.reference}`,
           detail: `${fcfa(r.reste)} en retard sur ${r.nb} échéance(s), la plus ancienne depuis ${joursRetard(r.plusAncienne)} j`,
           alerte: true,
         })),
       },
+      {
+        titre: "À collecter aujourd'hui",
+        vide: "Aucune échéance à collecter aujourd'hui.",
+        total: aCollecter.length,
+        elements: aCollecter.slice(0, LISTE_LONGUE).map(({ e, reste }) => {
+          const retard = parCredit.get(e.credit.id);
+          return {
+            libelle: `${nomClient(e.credit.client)}${contactClient(e.credit, nomsPdv)} — ${e.credit.reference}`,
+            detail: `${fcfa(reste)} dus aujourd'hui${retard ? ` + ${fcfa(retard.reste)} en retard` : ""}`,
+            alerte: !!retard,
+          };
+        }),
+      },
     ],
-    note: "Créances, échéances, remboursements confirmés et tournées de collecte enregistrés dans AfriGes.",
+    note: "Créances, échéances, remboursements confirmés et tournées de collecte enregistrés dans AfriGes. Listes classées : retards du plus gros montant au plus petit, collectes du jour par nom de client.",
   };
+}
+
+async function livraisons({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "du" | "au" | "pointDeVente">> {
+  const surPdv = pdv ? { pointDeVenteId: pdv.id } : {};
+  const enCours = ["SOUMISE", "EN_VALIDATION", "VALIDEE", "EN_PREPARATION"] as const;
+  const [parStatut, ouvertes, livrees, arretsProblemes, tournees] = await Promise.all([
+    prisma.commandeClient.groupBy({ by: ["statut"], where: { statut: { in: [...enCours] }, ...surPdv }, _count: { _all: true }, _sum: { totalTTC: true } }),
+    prisma.commandeClient.findMany({
+      where: { statut: { in: ["VALIDEE", "EN_PREPARATION"] }, ...surPdv },
+      select: {
+        reference: true,
+        statut: true,
+        dateLivraisonSouhaitee: true,
+        createdAt: true,
+        lieuLivraison: true,
+        totalTTC: true,
+        client: { select: { nom: true, prenom: true, telephone: true } },
+        pointDeVente: { select: { nom: true } },
+      },
+      orderBy: [{ dateLivraisonSouhaitee: "asc" }, { createdAt: "asc" }],
+      take: 500,
+    }),
+    // AfriGes ne date pas la livraison elle-même : dernière mise à jour d'une commande livrée.
+    prisma.commandeClient.aggregate({ where: { statut: { in: ["LIVREE", "CLOTUREE"] }, updatedAt: { gte: du, lte: au }, ...surPdv }, _count: { _all: true }, _sum: { totalTTC: true } }),
+    prisma.tourneeArret.findMany({
+      where: { statut: { in: ["NON_EFFECTUE", "INCIDENT"] }, tournee: { dateTournee: { gte: du, lte: au }, ...surPdv } },
+      select: { statut: true, clientNom: true, clientTelephone: true, motifNonEffectue: true, incidentDescription: true, tournee: { select: { reference: true, dateTournee: true } } },
+      orderBy: { updatedAt: "desc" },
+      take: 200,
+    }),
+    prisma.tourneeLivraison.groupBy({ by: ["statut"], where: { dateTournee: { gte: du, lte: au }, ...surPdv }, _count: { _all: true } }),
+  ]);
+  const nb = (statut: string) => parStatut.find((p) => p.statut === statut)?._count._all ?? 0;
+  const enRetard = ouvertes.filter((c) => c.dateLivraisonSouhaitee && c.dateLivraisonSouhaitee < au);
+  const tournee = (statut: string) => tournees.find((t) => t.statut === statut)?._count._all ?? 0;
+  const lieu = (p: { nom: string }) => (pdv ? "" : ` · ${p.nom}`);
+  const ligneCommande = (c: (typeof ouvertes)[number]) => ({
+    libelle: `${c.reference} — ${nomClient(c.client)} · ${c.client.telephone}${lieu(c.pointDeVente)}`,
+    detail: `${fcfa(n(c.totalTTC))}${c.lieuLivraison ? ` · ${c.lieuLivraison}` : ""}${c.dateLivraisonSouhaitee ? ` · souhaitée le ${dateFr(c.dateLivraisonSouhaitee)}` : ""}`,
+    alerte: !!c.dateLivraisonSouhaitee && c.dateLivraisonSouhaitee < au,
+  });
+  const aPreparer = ouvertes.filter((c) => c.statut === "VALIDEE");
+  const enPreparation = ouvertes.filter((c) => c.statut === "EN_PREPARATION");
+
+  return {
+    source: "LIVRAISONS",
+    titre: "Livraisons (AfriGes)",
+    indicateurs: [
+      { cle: "a_valider", label: "Commandes à valider", valeur: nb("SOUMISE") + nb("EN_VALIDATION"), unite: "nombre" },
+      { cle: "a_preparer", label: "Commandes à préparer", valeur: nb("VALIDEE"), unite: "nombre" },
+      { cle: "en_preparation", label: "Commandes en préparation", valeur: nb("EN_PREPARATION"), unite: "nombre" },
+      { cle: "en_retard", label: "Livraisons en retard (date souhaitée dépassée)", valeur: enRetard.length, unite: "nombre", alerte: enRetard.length > 0 },
+      { cle: "livrees", label: "Commandes livrées sur la période", valeur: livrees._count._all, unite: "nombre" },
+      { cle: "montant_livre", label: "Montant livré sur la période", valeur: n(livrees._sum.totalTTC), unite: "FCFA" },
+      { cle: "tournees", label: "Tournées de livraison", valeur: tournees.reduce((s, t) => s + t._count._all, 0), unite: "nombre" },
+      { cle: "tournees_en_cours", label: "Tournées en cours", valeur: tournee("EN_COURS"), unite: "nombre" },
+      { cle: "anomalies", label: "Livraisons en anomalie (non effectuées, incidents)", valeur: arretsProblemes.length, unite: "nombre", alerte: arretsProblemes.length > 0 },
+    ],
+    listes: [
+      {
+        titre: "Livraisons en anomalie",
+        vide: "Aucune anomalie de livraison sur la période.",
+        total: arretsProblemes.length,
+        elements: arretsProblemes.map((a) => ({
+          libelle: `${a.clientNom}${a.clientTelephone ? ` · ${a.clientTelephone}` : ""} — ${a.tournee.reference}`,
+          detail: `${a.statut === "INCIDENT" ? "incident" : "non effectuée"} le ${dateFr(a.tournee.dateTournee)}${a.incidentDescription || a.motifNonEffectue ? ` : ${a.incidentDescription ?? a.motifNonEffectue}` : ""}`,
+          alerte: true,
+        })),
+      },
+      { titre: "À préparer", vide: "Aucune commande en attente de préparation.", total: aPreparer.length, elements: aPreparer.slice(0, LISTE_LONGUE).map(ligneCommande) },
+      { titre: "En préparation", vide: "Aucune commande en préparation.", total: enPreparation.length, elements: enPreparation.slice(0, LISTE_LONGUE).map(ligneCommande) },
+    ],
+    note: "Commandes clients (terrain et boutique en ligne) et tournées de livraison d'AfriGes. Une commande livrée est comptée à la date de sa dernière mise à jour, AfriGes ne datant pas la livraison elle-même.",
+  };
+}
+
+/** Prix retenu pour l'estimatif d'une demande d'achat : le même que la création manuelle d'une DAI. */
+async function prixEstimatifs(produitIds: number[]) {
+  const produits = await prisma.produit.findMany({ where: { id: { in: produitIds } }, select: { id: true, prixUnitaire: true } });
+  return new Map(produits.map((p) => [p.id, n(p.prixUnitaire)]));
+}
+
+async function reappro({ pdv, occurrence }: Filtre): Promise<Omit<DonneesAfriflow, "du" | "au" | "pointDeVente">> {
+  const [besoins, ouvertes, existante] = await Promise.all([
+    calculerBesoinsReappro({ pointDeVenteId: pdv?.id ?? null, horizonMois: 1 }),
+    prisma.demandeAchatInterne.count({ where: { statut: { in: ["SOUMISE", "EN_VALIDATION", "APPROUVEE"] }, ...(pdv ? { pointDeVenteId: pdv.id } : {}) } }),
+    occurrence
+      ? prisma.demandeAchatInterne.findFirst({ where: { notes: { contains: marqueurOccurrence(occurrence) } }, select: { reference: true, statut: true } })
+      : Promise.resolve(null),
+  ]);
+  const prix = await prixEstimatifs([...new Set(besoins.data.map((l) => l.produit.id))]);
+  const montant = besoins.data.reduce((s, l) => s + l.besoinNet * (prix.get(l.produit.id) ?? 0), 0);
+  const lieu = (p: { nom: string }) => (pdv ? "" : ` · ${p.nom}`);
+
+  return {
+    source: "REAPPRO",
+    titre: "Réapprovisionnement (AfriGes)",
+    indicateurs: [
+      { cle: "produits_analyses", label: "Produits analysés", valeur: besoins.stats.produitsAAnalyser, unite: "nombre" },
+      { cle: "produits_a_commander", label: "Produits à commander", valeur: besoins.stats.produitsABesoin, unite: "nombre", alerte: besoins.stats.produitsABesoin > 0 },
+      { cle: "unites_a_commander", label: "Quantité totale proposée", valeur: besoins.stats.besoinTotalUnites, unite: "nombre" },
+      { cle: "montant_estimatif", label: "Montant estimatif de la proposition", valeur: montant, unite: "FCFA" },
+      { cle: "demandes_ouvertes", label: "Demandes d'achat AfriGes en cours", valeur: ouvertes, unite: "nombre" },
+    ],
+    listes: [
+      {
+        titre: "Proposition de demande d'achat",
+        vide: "Aucun besoin : les stocks couvrent le mois à venir.",
+        total: besoins.data.length,
+        elements: besoins.data.slice(0, LISTE_LONGUE).map((l) => ({
+          libelle: `${l.produit.nom}${lieu(l.pointDeVente)}`,
+          detail: `commander ${l.besoinNet} — en stock ${l.stockDisponible}, en transit ${l.stockEnTransit}, déjà commandé ${l.commandesEnCours}, ventes prévues ${l.previsionVentes}, sécurité ${l.stockSecurite}`,
+          alerte: l.stockDisponible <= 0,
+        })),
+      },
+    ],
+    note: "Besoin net calculé par AfriGes (MRP, 1 mois) : ventes prévues + stock de sécurité − stock disponible et en transit − commandes en cours. La demande d'achat n'est créée dans AfriGes que sur clic du responsable, en validation, pour le circuit achats d'AfriGes.",
+    demandeAchat: existante,
+  };
+}
+
+export class AucunBesoin extends Error {}
+export class DemandeurInconnu extends Error {}
+
+/**
+ * Crée dans AfriGes la demande d'achat interne proposée par le MRP, à la demande explicite d'un
+ * responsable AfriFlow. Toujours EN_VALIDATION (visa du circuit achats d'AfriGes, même sous le
+ * seuil), une seule par occurrence AfriFlow (rejouer renvoie la demande existante).
+ */
+export async function creerDemandeAchatAfriflow(params: {
+  occurrence: string;
+  libelleActivite: string;
+  demandeurEmail: string;
+  codePdv: string | null;
+}): Promise<{ reference: string; statut: string; creee: boolean; lignes: number; montantEstimatif: number }> {
+  const marqueur = marqueurOccurrence(params.occurrence);
+  const deja = await prisma.demandeAchatInterne.findFirst({ where: { notes: { contains: marqueur } }, select: { reference: true, statut: true, montantEstimatif: true, _count: { select: { lignes: true } } } });
+  if (deja) return { reference: deja.reference, statut: deja.statut, creee: false, lignes: deja._count.lignes, montantEstimatif: n(deja.montantEstimatif) };
+
+  const demandeur = await prisma.user.findFirst({ where: { email: { equals: params.demandeurEmail.trim(), mode: "insensitive" } }, select: { id: true, nom: true, prenom: true } });
+  if (!demandeur) throw new DemandeurInconnu(params.demandeurEmail);
+  let pdv: { id: number } | null = null;
+  if (params.codePdv) {
+    pdv = await prisma.pointDeVente.findUnique({ where: { code: params.codePdv }, select: { id: true } });
+    if (!pdv) throw new PointDeVenteInconnu(params.codePdv);
+  }
+
+  const besoins = await calculerBesoinsReappro({ pointDeVenteId: pdv?.id ?? null, horizonMois: 1 });
+  // Vue toute l'entreprise : une ligne par produit (besoins des points de vente additionnés).
+  const parProduit = new Map<number, { quantite: number; details: string[] }>();
+  for (const l of besoins.data) {
+    const p = parProduit.get(l.produit.id) ?? { quantite: 0, details: [] };
+    p.quantite += l.besoinNet;
+    p.details.push(`${l.pointDeVente.nom} : ${l.besoinNet}`);
+    parProduit.set(l.produit.id, p);
+  }
+  if (parProduit.size === 0) throw new AucunBesoin();
+  const prix = await prixEstimatifs([...parProduit.keys()]);
+  const montantEstimatif = [...parProduit.entries()].reduce((s, [id, p]) => s + p.quantite * (prix.get(id) ?? 0), 0);
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const count = await prisma.demandeAchatInterne.count();
+    const reference = `DAI-TG-${new Date().getFullYear()}-${String(count + 1 + attempt).padStart(6, "0")}`;
+    try {
+      const d = await prisma.$transaction(async (tx) => {
+        const created = await tx.demandeAchatInterne.create({
+          data: {
+            reference,
+            statut: "EN_VALIDATION",
+            demandeurId: demandeur.id,
+            pointDeVenteId: pdv?.id ?? null,
+            motif: `Réapprovisionnement proposé par le MRP — activité AfriFlow « ${params.libelleActivite} »`,
+            notes: `Créée depuis AfriFlow à la demande de ${demandeur.prenom} ${demandeur.nom}. ${marqueur}`,
+            montantEstimatif,
+            lignes: {
+              create: [...parProduit.entries()].map(([produitId, p]) => ({
+                produitId,
+                quantite: p.quantite,
+                justification: `Besoin net MRP (1 mois)${pdv ? "" : ` — ${p.details.join(", ")}`}`,
+              })),
+            },
+          },
+          select: { id: true, reference: true, statut: true },
+        });
+        await auditLog(tx, demandeur.id, "DAI_CREEE", "DemandeAchatInterne", created.id);
+        await notifyRoles(tx, ["RESPONSABLE_POINT_DE_VENTE", "CHEF_AGENCE"], {
+          titre: `Demande d'achat en attente de visa (${reference})`,
+          message: `${demandeur.prenom} ${demandeur.nom} a soumis depuis AfriFlow une demande d'achat de réapprovisionnement de ${montantEstimatif.toLocaleString("fr-FR")} FCFA (estimatif) — visa requis.`,
+          priorite: PrioriteNotification.HAUTE,
+          actionUrl: `/dashboard/user/logistiquesApprovisionnements/demandes-achat?detail=${created.id}`,
+        });
+        return created;
+      });
+      return { reference: d.reference, statut: d.statut, creee: true, lignes: parProduit.size, montantEstimatif };
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+      throw e;
+    }
+  }
+  throw new Error("Impossible de générer une référence unique");
 }
 
 const CALCULS: Record<SourceAfriflow, (f: Filtre) => Promise<Omit<DonneesAfriflow, "du" | "au" | "pointDeVente">>> = {
@@ -402,18 +663,20 @@ const CALCULS: Record<SourceAfriflow, (f: Filtre) => Promise<Omit<DonneesAfriflo
   VENTES: ventes,
   STOCK: stock,
   CREDIT: credit,
+  LIVRAISONS: livraisons,
+  REAPPRO: reappro,
 };
 
 export class PointDeVenteInconnu extends Error {}
 
 /** Données d'une source pour [du, au], filtrées sur un point de vente (code) si fourni. */
-export async function donneesAfriflow(source: SourceAfriflow, du: Date, au: Date, codePdv?: string | null): Promise<DonneesAfriflow> {
+export async function donneesAfriflow(source: SourceAfriflow, du: Date, au: Date, codePdv?: string | null, occurrence?: string | null): Promise<DonneesAfriflow> {
   let pdv: Filtre["pdv"] = null;
   if (codePdv) {
     pdv = await prisma.pointDeVente.findUnique({ where: { code: codePdv }, select: { id: true, code: true, nom: true } });
     if (!pdv) throw new PointDeVenteInconnu(codePdv);
   }
-  const donnees = await CALCULS[source]({ du, au, pdv });
+  const donnees = await CALCULS[source]({ du, au, pdv, occurrence });
   return {
     ...donnees,
     du: du.toISOString(),

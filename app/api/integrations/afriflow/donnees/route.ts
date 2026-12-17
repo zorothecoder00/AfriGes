@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { afriflowAutorise, donneesAfriflow, PointDeVenteInconnu, SOURCES_AFRIFLOW, type SourceAfriflow } from "@/lib/afriflow";
 
 /**
- * GET /api/integrations/afriflow/donnees?source=CAISSE|VENTES|STOCK|CREDIT&du=<ISO>&au=<ISO>[&pdv=<code>]
+ * GET /api/integrations/afriflow/donnees?source=CAISSE|VENTES|STOCK|CREDIT|LIVRAISONS|REAPPRO&du=<ISO>&au=<ISO>[&pdv=<code>][&occurrence=<id AfriFlow>]
  * Chiffres AfriGes d'une période pour le contrôle des activités récurrentes dans AfriFlow
- * (clôture de caisse, suivi des ventes, contrôle des stocks, suivi du crédit). Lecture seule.
+ * (clôture de caisse, ventes, stocks, crédit, livraisons, réapprovisionnement). Lecture seule.
  * Sécurité : Authorization: Bearer <AFRIFLOW_ERP_SECRET>. Format : voir lib/afriflow.ts.
  */
 const PERIODE_MAX_JOURS = 400;
@@ -27,9 +27,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: `période limitée à ${PERIODE_MAX_JOURS} jours` }, { status: 400 });
   }
   const pdv = params.get("pdv")?.trim() || null;
+  const occurrence = params.get("occurrence")?.trim().slice(0, 100) || null;
 
   try {
-    return NextResponse.json(await donneesAfriflow(source, du, au, pdv));
+    return NextResponse.json(await donneesAfriflow(source, du, au, pdv, occurrence));
   } catch (error) {
     if (error instanceof PointDeVenteInconnu) {
       return NextResponse.json({ error: `Point de vente inconnu : ${pdv}` }, { status: 404 });
