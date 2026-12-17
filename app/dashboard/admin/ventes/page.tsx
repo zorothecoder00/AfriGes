@@ -406,7 +406,7 @@ export default function VentesPage() {
     setClientTelManuel('');
     setStockPdv([]);
     setLignes([]);
-    setProduitSelectId('');
+    setProduitSearch('');
     setModePaiement('ESPECES');
     setMontantPaye('');
     setCcInfo(null);
@@ -443,7 +443,6 @@ export default function VentesPage() {
       prixAchat:    stock.produit.prixAchat != null ? Number(stock.produit.prixAchat) : null,
       stockDispo:   dispoReel,
     }]);
-    setProduitSelectId('');
   };
 
   const updateLigneQte = (produitId: number, qte: number) => {
