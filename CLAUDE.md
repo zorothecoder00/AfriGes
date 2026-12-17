@@ -92,6 +92,10 @@ de reconstruire le contexte à chaque session. Voir aussi `README.md` (stack/API
   `CommandeClient` de référence `WEB-<numéro du site>` (`lib/siteAfrisimeCommandes.ts`), et leurs
   changements de statut repartent vers le site via l'enveloppe `avecStatutsSite` des routes concernées.
   Détails : README › « Intégration site AfriSime ».
+- **AfriFlow (activités récurrentes)** : lit en lecture seule caisse / ventes / stock / crédit d'une
+  période et d'un point de vente pour le contrôle de ses activités (`lib/afriflow.ts`,
+  `GET /api/integrations/afriflow/donnees` et `/points-de-vente`, clé `AFRIFLOW_ERP_SECRET` = `AFRIGES_API_KEY`
+  d'AfriFlow). Rien n'est écrit dans AfriGes. Le format renvoyé est un contrat : ne pas renommer les `cle`.
 - **RBAC granulaire** : 6 actions (Lecture/Création/Modification/Validation/Export/Suppression
   logique) par rôle + override par utilisateur. Cœur + UI livrés ; **enforcement encore à brancher
   route par route** après migration.
