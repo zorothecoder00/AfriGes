@@ -132,6 +132,7 @@ async function caisse({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
         totalEncaissementsAutres: true,
         totalTransferts: true,
         notes: true,
+        createdAt: true,
         totalDecaissements: true,
         soldeTheorique: true,
         soldeReel: true,
@@ -191,9 +192,15 @@ async function caisse({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
         conserver: true,
         elements: clotures.slice(0, LISTE_LONGUE).map((c) => {
           const ecart = c.ecart == null ? null : n(c.ecart);
+          // `date` = la journée clôturée (minuit) ; `createdAt` = le moment réel de la clôture.
+          const jour = dateFr(c.date);
+          const clotureLe = dateFr(c.createdAt);
+          const heure = c.createdAt.toLocaleTimeString("fr-FR", { timeZone: "Africa/Lome", hour: "2-digit", minute: "2-digit" });
+          const tardive = clotureLe !== jour;
           return {
-            libelle: `CLO-${c.id} · ${c.date.toLocaleString("fr-FR", { timeZone: "Africa/Lome", dateStyle: "short", timeStyle: "short" })} — ${c.caissierNom}${lieu(c)}`,
+            libelle: `CLO-${c.id} · journée du ${jour} — ${c.caissierNom.replace(/\s+/g, " ").trim()}${lieu(c)}`,
             detail: [
+              tardive ? `clôturée le ${clotureLe} à ${heure} (après la journée)` : `clôturée à ${heure}`,
               `fonds ${fcfa(n(c.fondsCaisse))}`,
               `ventes ${fcfa(n(c.montantTotal))} (${c.totalVentes})`,
               `autres encaissements ${fcfa(n(c.totalEncaissementsAutres))}`,
@@ -206,7 +213,7 @@ async function caisse({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
             ]
               .filter(Boolean)
               .join(" · "),
-            alerte: c.soldeReel == null || (ecart != null && ecart !== 0),
+            alerte: c.soldeReel == null || (ecart != null && ecart !== 0) || tardive,
           };
         }),
       },
