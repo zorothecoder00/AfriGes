@@ -203,7 +203,11 @@ async function ventes({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
     statut: { in: STATUTS_VENTE_VALIDEE },
     ...(pdv ? { pointDeVenteId: pdv.id } : {}),
   };
-  const [total, clientsEnregistres, parMode, parPdv, annulees, web] = await Promise.all([
+  // Catégories de clientèle (segment AfriGes, libellés de lib/analyticsMarketing.ts) ;
+  // une vente sans client enregistré est une vente à un client de passage.
+  const parCategorie = (filtre: Prisma.VenteDirecteWhereInput) =>
+    prisma.venteDirecte.aggregate({ where: { ...where, ...filtre }, _sum: { montantTotal: true }, _count: { _all: true } });
+  const [total, clientsEnregistres, parMode, parPdv, annulees, web, catRia, catOrdinaire, catPassage] = await Promise.all([
     prisma.venteDirecte.aggregate({ where, _sum: { montantTotal: true, montantPaye: true, monnaieRendue: true }, _count: { _all: true } }),
     prisma.venteDirecte.count({ where: { ...where, clientId: { not: null } } }),
     prisma.venteDirecte.groupBy({ by: ["modePaiement"], where, _sum: { montantTotal: true }, _count: { _all: true } }),
@@ -219,8 +223,16 @@ async function ventes({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
       _sum: { totalTTC: true },
       _count: { _all: true },
     }),
+    parCategorie({ client: { segment: "RIA" } }),
+    parCategorie({ client: { segment: "ORDINAIRE" } }),
+    parCategorie({ clientId: null }),
   ]);
   const nombre = total._count._all;
+  const categories = [
+    { cle: "ria", label: "Communauté RIA", agg: catRia },
+    { cle: "ordinaire", label: "Clients ordinaires enregistrés", agg: catOrdinaire },
+    { cle: "passage", label: "Clients de passage (non enregistrés)", agg: catPassage },
+  ].map((c) => ({ ...c, montant: n(c.agg._sum.montantTotal), ventes: c.agg._count._all }));
   const ca = n(total._sum.montantTotal);
   const credit = parMode.filter((m) => m.modePaiement === "CREDIT").reduce((s, m) => s + n(m._sum.montantTotal), 0);
   const noms = parPdv.length
@@ -238,11 +250,24 @@ async function ventes({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
       { cle: "ventes_credit", label: "Ventes à crédit", valeur: credit, unite: "FCFA" },
       { cle: "encaisse", label: "Encaissé sur ces ventes", valeur: n(total._sum.montantPaye) - n(total._sum.monnaieRendue), unite: "FCFA" },
       { cle: "part_clients_enregistres", label: "Ventes à des clients enregistrés", valeur: nombre ? Math.round((clientsEnregistres / nombre) * 100) : 0, unite: "%" },
+      ...categories.map((c) => ({ cle: `ca_${c.cle}`, label: `Chiffre d'affaires — ${c.label}`, valeur: c.montant, unite: "FCFA" as const })),
+      { cle: "part_ria", label: "Part du chiffre d'affaires réalisée avec la communauté RIA", valeur: ca ? Math.round((categories[0].montant / ca) * 100) : 0, unite: "%" },
       { cle: "ventes_annulees", label: "Ventes annulées", valeur: annulees, unite: "nombre", alerte: annulees > 0 },
       { cle: "commandes_en_ligne", label: "Commandes boutique en ligne", valeur: web._count._all, unite: "nombre" },
       { cle: "montant_en_ligne", label: "Montant boutique en ligne", valeur: n(web._sum.totalTTC), unite: "FCFA" },
     ],
     listes: [
+      {
+        titre: "Par catégorie de clientèle",
+        vide: "Aucune vente sur la période.",
+        elements: categories
+          .filter((c) => c.ventes > 0)
+          .sort((a, b) => b.montant - a.montant)
+          .map((c) => ({
+            libelle: c.label,
+            detail: `${fcfa(c.montant)} · ${c.ventes} vente(s) · panier moyen ${fcfa(c.montant / c.ventes)} · ${ca ? Math.round((c.montant / ca) * 100) : 0} % du chiffre d'affaires`,
+          })),
+      },
       {
         titre: "Par mode de paiement",
         vide: "Aucune vente sur la période.",
@@ -263,7 +288,7 @@ async function ventes({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
             },
           ]),
     ],
-    note: "Ventes directes réalisées (comptant et crédit) et commandes de la boutique en ligne enregistrées dans AfriGes.",
+    note: "Ventes directes réalisées (comptant et crédit) et commandes de la boutique en ligne enregistrées dans AfriGes. Catégorie de clientèle : segment du client dans AfriGes (communauté RIA ou ordinaire) ; une vente sans client enregistré est comptée comme client de passage.",
   };
 }
 
