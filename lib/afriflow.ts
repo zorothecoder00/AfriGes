@@ -25,7 +25,8 @@
  * Format renvoyé (contrat stable, consommé par AfriFlow src/lib/activities/afriges.ts) :
  *   { source, titre, du, au, pointDeVente, indicateurs[], listes[], note? }
  *   - indicateurs : { cle, label, valeur (nombre brut), unite: "FCFA" | "nombre" | "%", alerte? }
- *   - listes      : { titre, vide, elements: { libelle, detail?, alerte? }[] }
+ *   - listes      : { titre, vide, elements: { libelle, detail?, alerte? }[], total?, conserver? }
+ *     conserver = AfriFlow garde la liste dans la soumission (pièce de contrôle, ex. journal des clôtures).
  */
 
 import { timingSafeEqual } from "crypto";
@@ -55,6 +56,8 @@ export type ListeAfriflow = {
   elements: { libelle: string; detail?: string; alerte?: boolean }[];
   /** Nombre total quand la liste est tronquée (elements.length < total). */
   total?: number;
+  /** AfriFlow conserve la liste dans la soumission de l'activité (pièce de contrôle). */
+  conserver?: boolean;
 };
 export type DonneesAfriflow = {
   source: SourceAfriflow;
@@ -120,10 +123,15 @@ async function caisse({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
     prisma.clotureCaisse.findMany({
       where: { date: { gte: du, lte: au }, ...surPdv },
       select: {
+        id: true,
         date: true,
         caissierNom: true,
         totalVentes: true,
         montantTotal: true,
+        fondsCaisse: true,
+        totalEncaissementsAutres: true,
+        totalTransferts: true,
+        notes: true,
         totalDecaissements: true,
         soldeTheorique: true,
         soldeReel: true,
@@ -175,6 +183,34 @@ async function caisse({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
     ],
     listes: [
       {
+        // Le « journal de clôture » : AfriGes imprime son rapport au moment de clôturer sans le
+        // conserver ; chaque clôture est ici détaillée et AfriFlow la garde dans la soumission.
+        titre: "Journal des clôtures",
+        vide: "Aucune clôture de caisse sur la période.",
+        total: clotures.length,
+        conserver: true,
+        elements: clotures.slice(0, LISTE_LONGUE).map((c) => {
+          const ecart = c.ecart == null ? null : n(c.ecart);
+          return {
+            libelle: `CLO-${c.id} · ${c.date.toLocaleString("fr-FR", { timeZone: "Africa/Lome", dateStyle: "short", timeStyle: "short" })} — ${c.caissierNom}${lieu(c)}`,
+            detail: [
+              `fonds ${fcfa(n(c.fondsCaisse))}`,
+              `ventes ${fcfa(n(c.montantTotal))} (${c.totalVentes})`,
+              `autres encaissements ${fcfa(n(c.totalEncaissementsAutres))}`,
+              `décaissements ${fcfa(n(c.totalDecaissements))}`,
+              `transferts ${fcfa(n(c.totalTransferts))}`,
+              `théorique ${fcfa(n(c.soldeTheorique))}`,
+              c.soldeReel == null ? "non compté" : `compté ${fcfa(n(c.soldeReel))}`,
+              ecart == null ? null : `écart ${ecart > 0 ? "+" : ""}${fcfa(ecart)}`,
+              c.notes ? `notes : ${c.notes}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            alerte: c.soldeReel == null || (ecart != null && ecart !== 0),
+          };
+        }),
+      },
+      {
         titre: "Clôtures avec écart",
         vide: "Aucun écart de caisse sur la période.",
         elements: avecEcart.slice(0, LISTE_MAX).map((c) => ({
@@ -193,7 +229,7 @@ async function caisse({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "d
         })),
       },
     ],
-    note: "Journal des clôtures de caisse d'AfriGes. Le rapprochement se fait dans AfriFlow ; aucune écriture n'est créée dans AfriGes.",
+    note: "Journal des clôtures de caisse d'AfriGes (une ligne par clôture, référence CLO-n°), gardé dans la soumission de l'activité. Le rapprochement se fait dans AfriFlow ; aucune écriture n'est créée dans AfriGes.",
   };
 }
 
