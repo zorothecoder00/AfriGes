@@ -10,6 +10,10 @@
  * compte d'attente 471, rapprochements, TVA, trésorerie comptable) — réutilise lib/comptabilite/*,
  * sans rien recalculer d'autre ni rien écrire. Toujours toute l'entreprise (pas de filtre point de vente).
  *
+ * RECLAMATIONS : réclamations clients (dossiers ouverts, prise en charge, délais de traitement)
+ * et litiges clients ouverts. Les litiges ne sont pas rattachés à un point de vente : ils ne sont
+ * comptés que pour toute l'entreprise.
+ *
  * LECTURE SEULE, à une exception près : la demande d'achat interne de réapprovisionnement
  * (creerDemandeAchatAfriflow), créée seulement sur clic d'un responsable AfriFlow, toujours en
  * validation pour le circuit achats d'AfriGes. Aucune vente ni aucun encaissement n'est jamais
@@ -30,11 +34,12 @@ import { auditLog, notifyRoles } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { PREFIXE_WEB } from "@/lib/siteAfrisimeCommandes";
 import { calculerBesoinsReappro } from "@/lib/mrpBesoins";
+import { LABEL_TYPE_RECLAMATION } from "@/lib/reclamationClient";
 import { executerControles } from "@/lib/comptabilite/controles";
 import { genererEcrituresAttente } from "@/lib/comptabilite/comptesAttente";
 import { genererCompteResultat } from "@/lib/comptabilite/etatsFinanciers";
 
-export const SOURCES_AFRIFLOW = ["CAISSE", "VENTES", "STOCK", "CREDIT", "LIVRAISONS", "REAPPRO", "COMPTA"] as const;
+export const SOURCES_AFRIFLOW = ["CAISSE", "VENTES", "STOCK", "CREDIT", "LIVRAISONS", "REAPPRO", "COMPTA", "RECLAMATIONS"] as const;
 export type SourceAfriflow = (typeof SOURCES_AFRIFLOW)[number];
 
 export type IndicateurAfriflow = {
@@ -703,6 +708,150 @@ async function compta({ du, au }: Filtre): Promise<Omit<DonneesAfriflow, "du" | 
   };
 }
 
+/** Au-delà, une réclamation encore ouverte est signalée comme ancienne. */
+const RECLAMATION_DELAI_ALERTE_JOURS = 7;
+const LABEL_STATUT_RECLAMATION: Record<string, string> = {
+  ENREGISTREE: "enregistrée",
+  EN_TRAITEMENT: "en traitement",
+  RESOLUE: "résolue",
+  CLOTUREE: "clôturée",
+  REJETEE: "rejetée",
+};
+
+async function reclamations({ du, au, pdv }: Filtre): Promise<Omit<DonneesAfriflow, "du" | "au" | "pointDeVente">> {
+  const surPdv = pdv ? { pointDeVenteId: pdv.id } : {};
+  const OUVERTES = { statut: { in: ["ENREGISTREE", "EN_TRAITEMENT"] as ("ENREGISTREE" | "EN_TRAITEMENT")[] } };
+  const [recues, ouvertes, traitees, premieresActions, parType, litiges] = await Promise.all([
+    prisma.reclamationClient.count({ where: { createdAt: { gte: du, lte: au }, ...surPdv } }),
+    prisma.reclamationClient.findMany({
+      where: { ...OUVERTES, ...surPdv },
+      select: {
+        numero: true,
+        type: true,
+        objet: true,
+        statut: true,
+        priorite: true,
+        createdAt: true,
+        client: { select: { nom: true, prenom: true, telephone: true } },
+        pointDeVente: { select: { nom: true } },
+        assigneA: { select: { nom: true, prenom: true } },
+        actions: { select: { dateAction: true }, orderBy: { dateAction: "desc" }, take: 1 },
+        _count: { select: { actions: true } },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 1000,
+    }),
+    // Traitées sur la période : résolues, clôturées ou rejetées (date de clôture dans la période).
+    prisma.reclamationClient.findMany({
+      where: { statut: { in: ["RESOLUE", "CLOTUREE", "REJETEE"] }, clotureLe: { gte: du, lte: au }, ...surPdv },
+      select: { statut: true, createdAt: true, clotureLe: true },
+    }),
+    // Délai de prise en charge : première action APRÈS celle qu'AfriGes journalise
+    // automatiquement à l'enregistrement (« Réclamation enregistrée »), sur les
+    // réclamations reçues sur la période.
+    prisma.reclamationClient.findMany({
+      where: { createdAt: { gte: du, lte: au }, ...surPdv },
+      select: { createdAt: true, actions: { select: { dateAction: true }, orderBy: [{ dateAction: "asc" }, { id: "asc" }], skip: 1, take: 1 } },
+    }),
+    prisma.reclamationClient.groupBy({ by: ["type"], where: { createdAt: { gte: du, lte: au }, ...surPdv }, _count: { _all: true } }),
+    pdv
+      ? Promise.resolve(null)
+      : prisma.litigeClient.findMany({
+          where: { statut: { in: ["OUVERT", "EN_COURS"] } },
+          select: { reference: true, motif: true, montantConteste: true, dateOuverture: true, client: { select: { nom: true, prenom: true, telephone: true } } },
+          orderBy: { dateOuverture: "asc" },
+          take: 500,
+        }),
+  ]);
+
+  const maintenant = Date.now();
+  const age = (d: Date) => Math.floor((maintenant - d.getTime()) / JOUR_MS);
+  // Non prise en charge : toujours « enregistrée » et aucune action depuis l'enregistrement
+  // (un retour ou un remplacement peut être organisé sans que le statut ait changé).
+  const sansSuite = (r: (typeof ouvertes)[number]) => r.statut === "ENREGISTREE" && r._count.actions <= 1;
+  const nonPrises = ouvertes.filter(sansSuite);
+  const anciennes = ouvertes.filter((r) => age(r.createdAt) > RECLAMATION_DELAI_ALERTE_JOURS);
+  const urgentes = ouvertes.filter((r) => r.priorite === "URGENT" || r.priorite === "HAUTE");
+  const resolues = traitees.filter((r) => r.statut !== "REJETEE");
+  const rejetees = traitees.length - resolues.length;
+  const moyenneJours = (ms: number[]) => (ms.length ? Math.round((ms.reduce((a, b) => a + b, 0) / ms.length / JOUR_MS) * 10) / 10 : 0);
+  const delaiTraitement = moyenneJours(traitees.filter((r) => r.clotureLe).map((r) => r.clotureLe!.getTime() - r.createdAt.getTime()));
+  const delaiPriseEnCharge = moyenneJours(
+    premieresActions.filter((r) => r.actions[0]).map((r) => r.actions[0].dateAction.getTime() - r.createdAt.getTime())
+  );
+  const lieu = (p: { nom: string } | null) => (pdv || !p ? "" : ` · ${p.nom}`);
+  const montantLitiges = litiges ? litiges.reduce((s, l) => s + n(l.montantConteste), 0) : 0;
+
+  return {
+    source: "RECLAMATIONS",
+    titre: "Réclamations clients (AfriGes)",
+    indicateurs: [
+      { cle: "recues", label: "Réclamations reçues sur la période", valeur: recues, unite: "nombre" },
+      { cle: "ouvertes", label: "Réclamations ouvertes", valeur: ouvertes.length, unite: "nombre", alerte: ouvertes.length > 0 },
+      { cle: "non_prises_en_charge", label: "Réclamations non prises en charge", valeur: nonPrises.length, unite: "nombre", alerte: nonPrises.length > 0 },
+      { cle: "ouvertes_anciennes", label: `Ouvertes depuis plus de ${RECLAMATION_DELAI_ALERTE_JOURS} jours`, valeur: anciennes.length, unite: "nombre", alerte: anciennes.length > 0 },
+      { cle: "urgentes", label: "Réclamations urgentes ou prioritaires ouvertes", valeur: urgentes.length, unite: "nombre", alerte: urgentes.length > 0 },
+      { cle: "resolues", label: "Réclamations résolues sur la période", valeur: resolues.length, unite: "nombre" },
+      { cle: "rejetees", label: "Réclamations rejetées sur la période", valeur: rejetees, unite: "nombre" },
+      { cle: "delai_prise_en_charge", label: "Délai moyen de prise en charge (jours)", valeur: delaiPriseEnCharge, unite: "nombre" },
+      { cle: "delai_traitement", label: "Délai moyen de traitement (jours)", valeur: delaiTraitement, unite: "nombre", alerte: delaiTraitement > RECLAMATION_DELAI_ALERTE_JOURS },
+      ...(litiges
+        ? [
+            { cle: "litiges_ouverts", label: "Litiges clients ouverts", valeur: litiges.length, unite: "nombre" as const, alerte: litiges.length > 0 },
+            { cle: "litiges_montant", label: "Montant contesté des litiges ouverts", valeur: montantLitiges, unite: "FCFA" as const, alerte: montantLitiges > 0 },
+          ]
+        : []),
+    ],
+    listes: [
+      {
+        titre: "Réclamations ouvertes",
+        vide: "Aucune réclamation ouverte.",
+        total: ouvertes.length,
+        elements: ouvertes.slice(0, LISTE_LONGUE).map((r) => {
+          const jours = age(r.createdAt);
+          // La première action est celle de l'enregistrement : au-delà, il y a eu un suivi.
+          const derniere = r._count.actions > 1 ? r.actions[0]?.dateAction : null;
+          return {
+            libelle: `${r.numero} — ${nomClient(r.client)} · ${r.client.telephone}${lieu(r.pointDeVente)}`,
+            detail: [
+              `${LABEL_TYPE_RECLAMATION[r.type]} : ${r.objet}`,
+              `${LABEL_STATUT_RECLAMATION[r.statut]}${sansSuite(r) ? ", non prise en charge" : ""} depuis le ${dateFr(r.createdAt)} (${jours} j)`,
+              r.assigneA ? `suivie par ${`${r.assigneA.prenom ?? ""} ${r.assigneA.nom}`.trim()}` : "non assignée",
+              derniere ? `dernière action le ${dateFr(derniere)}` : "aucune action depuis l'enregistrement",
+              r.priorite === "URGENT" ? "urgente" : r.priorite === "HAUTE" ? "prioritaire" : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            alerte: sansSuite(r) || jours > RECLAMATION_DELAI_ALERTE_JOURS || r.priorite === "URGENT",
+          };
+        }),
+      },
+      {
+        titre: "Reçues sur la période, par type",
+        vide: "Aucune réclamation reçue sur la période.",
+        elements: [...parType]
+          .sort((a, b) => b._count._all - a._count._all)
+          .map((t) => ({ libelle: LABEL_TYPE_RECLAMATION[t.type], detail: `${t._count._all} réclamation${t._count._all > 1 ? "s" : ""}` })),
+      },
+      ...(litiges
+        ? [
+            {
+              titre: "Litiges clients ouverts",
+              vide: "Aucun litige client ouvert.",
+              total: litiges.length,
+              elements: litiges.slice(0, LISTE_LONGUE).map((l) => ({
+                libelle: `${l.reference} — ${nomClient(l.client)} · ${l.client.telephone}`,
+                detail: `${l.motif}${l.montantConteste != null ? ` · ${fcfa(n(l.montantConteste))} contestés` : ""} · ouvert le ${dateFr(l.dateOuverture)} (${age(l.dateOuverture)} j)`,
+                alerte: age(l.dateOuverture) > RECLAMATION_DELAI_ALERTE_JOURS,
+              })),
+            },
+          ]
+        : []),
+    ],
+    note: `Réclamations clients enregistrées dans AfriGes. Les dossiers ouverts sont à la date de consultation ; reçues, résolues, rejetées et délais sur la période. Prise en charge = première action enregistrée après l'enregistrement du dossier ; traitement = jusqu'à la clôture. Signalé au-delà de ${RECLAMATION_DELAI_ALERTE_JOURS} jours.${pdv ? " Les litiges clients, non rattachés à un point de vente, ne sont affichés que pour toute l'entreprise." : ""} Le traitement se fait dans AfriGes.`,
+  };
+}
+
 export class AucunBesoin extends Error {}
 export class DemandeurInconnu extends Error {}
 
@@ -792,6 +941,7 @@ const CALCULS: Record<SourceAfriflow, (f: Filtre) => Promise<Omit<DonneesAfriflo
   LIVRAISONS: livraisons,
   REAPPRO: reappro,
   COMPTA: compta,
+  RECLAMATIONS: reclamations,
 };
 
 export class PointDeVenteInconnu extends Error {}
