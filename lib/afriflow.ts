@@ -623,6 +623,40 @@ async function compta({ du, au }: Filtre): Promise<Omit<DonneesAfriflow, "du" | 
       solde("521"),
     ]);
 
+  // Rapprochement bancaire : états mensuels, lignes de relevé non rapprochées, et
+  // écritures de banque (521) de la période qu'aucune ligne de relevé ne couvre.
+  const [rapprochements, lignesReleve, lignesReleveTotal, lignesRapprochees, ecrituresBanque] = await Promise.all([
+    prisma.rapprochementBancaire.findMany({
+      orderBy: { periode: "desc" },
+      take: 6,
+      select: { periode: true, soldeBancaireReel: true, soldeComptable: true, ecart: true, statut: true, notes: true, user: { select: { nom: true, prenom: true } } },
+    }),
+    prisma.ligneReleveBancaire.findMany({
+      where: { statut: "NON_RAPPROCHE" },
+      orderBy: { date: "asc" },
+      take: 1000,
+      select: { compteNumero: true, date: true, libelle: true, reference: true, debit: true, credit: true },
+    }),
+    prisma.ligneReleveBancaire.count(),
+    prisma.ligneReleveBancaire.findMany({ where: { ligneEcritureId: { not: null } }, select: { ligneEcritureId: true } }),
+    prisma.ligneEcriture.findMany({
+      where: { compte: { numero: { startsWith: "521" } }, ecriture: { ...COMPTABILISEES, date: { gte: du, lte: au } } },
+      select: { id: true, libelle: true, debit: true, credit: true, ecriture: { select: { reference: true, date: true } } },
+      orderBy: { ecriture: { date: "asc" } },
+      take: 2000,
+    }),
+  ]);
+  const periodeRapprochement = moisPrecedent(au);
+  const rapprochementMois = rapprochements.find((r) => r.periode === periodeRapprochement) ?? null;
+  const rapprochementsEnCours = rapprochements.filter((r) => r.statut === "EN_COURS").length;
+  const dernierRapprochement = rapprochements[0] ?? null;
+  const montantReleve = (l: { debit: Prisma.Decimal; credit: Prisma.Decimal }) => n(l.credit) - n(l.debit);
+  const montantReleveNonRapproche = lignesReleve.reduce((s, l) => s + Math.abs(montantReleve(l)), 0);
+  const idsRapproches = new Set(lignesRapprochees.map((l) => l.ligneEcritureId));
+  // Sans aucun relevé importé, toutes les écritures paraîtraient non rapprochées : on ne compte rien.
+  const ecrituresNonRapprochees = lignesReleveTotal === 0 ? [] : ecrituresBanque.filter((l) => !idsRapproches.has(l.id));
+  const signe = (v: number) => `${v >= 0 ? "entrée" : "sortie"} de ${fcfa(Math.abs(v))}`;
+
   const bloquants = constats.filter((c) => c.gravite === "BLOQUANT");
   const anomalies = constats.filter((c) => c.gravite === "ANOMALIE");
   const montantAttente = attente.reduce((s, l) => s + Math.abs(l.montant), 0);
@@ -656,6 +690,10 @@ async function compta({ du, au }: Filtre): Promise<Omit<DonneesAfriflow, "du" | 
       { cle: "compte_attente_lignes", label: "Lignes du compte d'attente (471) à imputer", valeur: attente.length, unite: "nombre", alerte: attente.length > 0 },
       { cle: "compte_attente_montant", label: "Montant du compte d'attente à imputer", valeur: montantAttente, unite: "FCFA", alerte: montantAttente > 0 },
       { cle: "releve_non_rapproche", label: "Lignes de relevé bancaire non rapprochées", valeur: releveNonRapproche, unite: "nombre", alerte: releveNonRapproche > 0 },
+      { cle: "releve_non_rapproche_montant", label: "Montant des lignes de relevé non rapprochées", valeur: montantReleveNonRapproche, unite: "FCFA", alerte: montantReleveNonRapproche > 0 },
+      { cle: "ecritures_banque_non_rapprochees", label: "Écritures de banque (521) de la période sans ligne de relevé", valeur: ecrituresNonRapprochees.length, unite: "nombre", alerte: ecrituresNonRapprochees.length > 0 },
+      { cle: "rapprochements_en_cours", label: "États de rapprochement non validés", valeur: rapprochementsEnCours, unite: "nombre", alerte: rapprochementsEnCours > 0 },
+      { cle: "ecart_dernier_rapprochement", label: dernierRapprochement ? `Écart du dernier état de rapprochement (${dernierRapprochement.periode})` : "Écart du dernier état de rapprochement (aucun état)", valeur: dernierRapprochement ? n(dernierRapprochement.ecart) : 0, unite: "FCFA", alerte: !!dernierRapprochement && n(dernierRapprochement.ecart) !== 0 },
       { cle: "factures_non_rapprochees", label: "Factures fournisseurs non rapprochées", valeur: facturesNonRapprochees, unite: "nombre", alerte: facturesNonRapprochees > 0 },
       { cle: "produits", label: "Produits comptabilisés sur la période", valeur: resultat.totalProduits, unite: "FCFA" },
       { cle: "charges", label: "Charges comptabilisées sur la période", valeur: resultat.totalCharges, unite: "FCFA" },
@@ -693,6 +731,48 @@ async function compta({ du, au }: Filtre): Promise<Omit<DonneesAfriflow, "du" | 
         elements: anomalies.slice(0, LISTE_LONGUE).map(constat),
       },
       {
+        titre: "États de rapprochement bancaire",
+        vide: "",
+        elements: [
+          ...(rapprochementMois
+            ? []
+            : [{ libelle: `Période ${periodeRapprochement}`, detail: "aucun état de rapprochement enregistré", alerte: true }]),
+          ...rapprochements.map((r) => ({
+            libelle: `Période ${r.periode}`,
+            detail: [
+              `solde bancaire ${fcfa(n(r.soldeBancaireReel))}`,
+              `solde comptable ${fcfa(n(r.soldeComptable))}`,
+              `écart ${fcfa(n(r.ecart))}`,
+              r.statut === "VALIDE" ? "validé" : "en cours, non validé",
+              r.user ? `par ${`${r.user.prenom} ${r.user.nom}`.trim()}` : null,
+              r.notes,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            alerte: r.statut !== "VALIDE" || n(r.ecart) !== 0,
+          })),
+        ],
+      },
+      {
+        titre: "Lignes de relevé non rapprochées",
+        vide: lignesReleveTotal === 0 ? "Aucun relevé bancaire importé dans AfriGes." : "Toutes les lignes de relevé sont rapprochées.",
+        total: lignesReleve.length,
+        elements: lignesReleve.slice(0, LISTE_LONGUE).map((l) => ({
+          libelle: `${dateFr(l.date)} — ${l.libelle}${l.reference ? ` (${l.reference})` : ""}`,
+          detail: `compte ${l.compteNumero} · ${signe(montantReleve(l))}`,
+          alerte: Date.now() - l.date.getTime() > 30 * JOUR_MS,
+        })),
+      },
+      {
+        titre: "Écritures de banque sans ligne de relevé",
+        vide: lignesReleveTotal === 0 ? "Aucun relevé bancaire importé : rapprochement ligne à ligne impossible." : "Toutes les écritures de banque de la période sont rapprochées.",
+        total: ecrituresNonRapprochees.length,
+        elements: ecrituresNonRapprochees.slice(0, LISTE_LONGUE).map((l) => ({
+          libelle: `${l.ecriture.reference} — ${l.libelle}`,
+          detail: `${dateFr(l.ecriture.date)} · ${signe(n(l.debit) - n(l.credit))}`,
+        })),
+      },
+      {
         titre: "Déclaration de TVA",
         vide: "",
         elements: [
@@ -704,7 +784,7 @@ async function compta({ du, au }: Filtre): Promise<Omit<DonneesAfriflow, "du" | 
         ],
       },
     ],
-    note: "Comptabilité générale d'AfriGes, toute l'entreprise : contrôles de cohérence, compte d'attente, rapprochements et TVA. Les écritures en attente et le solde du compte d'attente sont à la date de consultation ; les flux (produits, charges, TVA) sur la période ; les soldes de trésorerie à la fin de la période. Les corrections se font dans AfriGes.",
+    note: "Comptabilité générale d'AfriGes, toute l'entreprise : contrôles de cohérence, compte d'attente, rapprochements (états mensuels, lignes de relevé, écritures de banque 521) et TVA. Les écritures en attente et le solde du compte d'attente sont à la date de consultation ; les flux (produits, charges, TVA) sur la période ; les soldes de trésorerie à la fin de la période. Les corrections se font dans AfriGes.",
   };
 }
 
