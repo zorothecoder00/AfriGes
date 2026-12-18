@@ -6,6 +6,10 @@
  * AfriFlow lit ici les chiffres correspondants pour la période et le point de vente concernés,
  * afin que le contrôleur les voie sans ressaisie.
  *
+ * COMPTA : contrôles de la comptabilité générale (écritures à valider, contrôles de cohérence,
+ * compte d'attente 471, rapprochements, TVA, trésorerie comptable) — réutilise lib/comptabilite/*,
+ * sans rien recalculer d'autre ni rien écrire. Toujours toute l'entreprise (pas de filtre point de vente).
+ *
  * LECTURE SEULE, à une exception près : la demande d'achat interne de réapprovisionnement
  * (creerDemandeAchatAfriflow), créée seulement sur clic d'un responsable AfriFlow, toujours en
  * validation pour le circuit achats d'AfriGes. Aucune vente ni aucun encaissement n'est jamais
@@ -26,8 +30,11 @@ import { auditLog, notifyRoles } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { PREFIXE_WEB } from "@/lib/siteAfrisimeCommandes";
 import { calculerBesoinsReappro } from "@/lib/mrpBesoins";
+import { executerControles } from "@/lib/comptabilite/controles";
+import { genererEcrituresAttente } from "@/lib/comptabilite/comptesAttente";
+import { genererCompteResultat } from "@/lib/comptabilite/etatsFinanciers";
 
-export const SOURCES_AFRIFLOW = ["CAISSE", "VENTES", "STOCK", "CREDIT", "LIVRAISONS", "REAPPRO"] as const;
+export const SOURCES_AFRIFLOW = ["CAISSE", "VENTES", "STOCK", "CREDIT", "LIVRAISONS", "REAPPRO", "COMPTA"] as const;
 export type SourceAfriflow = (typeof SOURCES_AFRIFLOW)[number];
 
 export type IndicateurAfriflow = {
@@ -577,6 +584,125 @@ async function reappro({ pdv, occurrence }: Filtre): Promise<Omit<DonneesAfriflo
   };
 }
 
+/** Mois « AAAA-MM » précédant la date (format DeclarationTVA.periode). */
+function moisPrecedent(d: Date) {
+  const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1));
+  return `${m.getUTCFullYear()}-${String(m.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+async function compta({ du, au }: Filtre): Promise<Omit<DonneesAfriflow, "du" | "au" | "pointDeVente">> {
+  const COMPTABILISEES = { statut: { in: ["VALIDE", "CLOTURE"] as ("VALIDE" | "CLOTURE")[] } };
+  const solde = (prefixe: string) =>
+    prisma.ligneEcriture.aggregate({
+      where: { compte: { numero: { startsWith: prefixe } }, ecriture: { ...COMPTABILISEES, date: { lte: au } } },
+      _sum: { debit: true, credit: true },
+    });
+  const periodeTva = moisPrecedent(au);
+  const [saisies, validees, aValider, brouillonsAnciens, constats, attente, releveNonRapproche, facturesNonRapprochees, resultat, tva, declaration, caisse, banque] =
+    await Promise.all([
+      prisma.ecritureComptable.count({ where: { createdAt: { gte: du, lte: au } } }),
+      prisma.ecritureComptable.count({ where: { dateValidation: { gte: du, lte: au } } }),
+      prisma.ecritureComptable.count({ where: { statut: { in: ["BROUILLON", "A_CONTROLER"] } } }),
+      prisma.ecritureComptable.count({ where: { statut: { in: ["BROUILLON", "A_CONTROLER"] }, createdAt: { lt: new Date(au.getTime() - 7 * JOUR_MS) } } }),
+      executerControles(prisma),
+      genererEcrituresAttente(prisma),
+      prisma.ligneReleveBancaire.count({ where: { statut: "NON_RAPPROCHE" } }),
+      prisma.factureAchat.count({ where: { statutRapprochement: "NON_RAPPROCHEE" } }),
+      genererCompteResultat(prisma, du, au),
+      prisma.ligneEcriture.findMany({
+        where: { isTva: true, ecriture: { statut: "VALIDE", date: { gte: du, lte: au } } },
+        select: { debit: true, credit: true, compte: { select: { numero: true } } },
+      }),
+      prisma.declarationTVA.findUnique({ where: { periode: periodeTva }, select: { statut: true } }),
+      solde("57"),
+      solde("521"),
+    ]);
+
+  const bloquants = constats.filter((c) => c.gravite === "BLOQUANT");
+  const anomalies = constats.filter((c) => c.gravite === "ANOMALIE");
+  const montantAttente = attente.reduce((s, l) => s + Math.abs(l.montant), 0);
+  const attenteAncienne = attente.filter((l) => l.delaiJours > 30 || !l.aPiece);
+  let tvaCollectee = 0;
+  let tvaDeductible = 0;
+  for (const l of tva) {
+    if (l.compte.numero.startsWith("4431")) tvaCollectee += n(l.credit);
+    if (l.compte.numero.startsWith("4432")) tvaDeductible += n(l.debit);
+  }
+  const soldeDe = (a: { _sum: { debit: Prisma.Decimal | null; credit: Prisma.Decimal | null } }) => n(a._sum.debit) - n(a._sum.credit);
+  const soldeCaisse = soldeDe(caisse);
+  const soldeBanque = soldeDe(banque);
+  const tvaDeclaree = declaration?.statut === "VALIDE";
+  const constat = (c: (typeof constats)[number]) => ({
+    libelle: c.message,
+    detail: [c.montant != null ? fcfa(c.montant) : null, c.date ? dateFr(c.date) : null].filter(Boolean).join(" · ") || undefined,
+    alerte: c.gravite === "BLOQUANT",
+  });
+
+  return {
+    source: "COMPTA",
+    titre: "Comptabilité (AfriGes)",
+    indicateurs: [
+      { cle: "ecritures_saisies", label: "Écritures saisies sur la période", valeur: saisies, unite: "nombre" },
+      { cle: "ecritures_validees", label: "Écritures validées sur la période", valeur: validees, unite: "nombre" },
+      { cle: "ecritures_a_valider", label: "Écritures en attente de validation", valeur: aValider, unite: "nombre", alerte: aValider > 0 },
+      { cle: "ecritures_a_valider_anciennes", label: "Écritures en attente depuis plus de 7 jours", valeur: brouillonsAnciens, unite: "nombre", alerte: brouillonsAnciens > 0 },
+      { cle: "controles_bloquants", label: "Erreurs bloquantes (contrôles de cohérence)", valeur: bloquants.length, unite: "nombre", alerte: bloquants.length > 0 },
+      { cle: "anomalies", label: "Anomalies signalées par les contrôles", valeur: anomalies.length, unite: "nombre", alerte: anomalies.length > 0 },
+      { cle: "compte_attente_lignes", label: "Lignes du compte d'attente (471) à imputer", valeur: attente.length, unite: "nombre", alerte: attente.length > 0 },
+      { cle: "compte_attente_montant", label: "Montant du compte d'attente à imputer", valeur: montantAttente, unite: "FCFA", alerte: montantAttente > 0 },
+      { cle: "releve_non_rapproche", label: "Lignes de relevé bancaire non rapprochées", valeur: releveNonRapproche, unite: "nombre", alerte: releveNonRapproche > 0 },
+      { cle: "factures_non_rapprochees", label: "Factures fournisseurs non rapprochées", valeur: facturesNonRapprochees, unite: "nombre", alerte: facturesNonRapprochees > 0 },
+      { cle: "produits", label: "Produits comptabilisés sur la période", valeur: resultat.totalProduits, unite: "FCFA" },
+      { cle: "charges", label: "Charges comptabilisées sur la période", valeur: resultat.totalCharges, unite: "FCFA" },
+      { cle: "resultat", label: "Résultat de la période", valeur: resultat.resultatNet, unite: "FCFA", alerte: resultat.resultatNet < 0 },
+      { cle: "tva_collectee", label: "TVA collectée sur la période", valeur: tvaCollectee, unite: "FCFA" },
+      { cle: "tva_deductible", label: "TVA déductible sur la période", valeur: tvaDeductible, unite: "FCFA" },
+      { cle: "tva_nette", label: "TVA nette (collectée − déductible)", valeur: tvaCollectee - tvaDeductible, unite: "FCFA" },
+      { cle: "solde_caisse_comptable", label: "Solde comptable des caisses (57) en fin de période", valeur: soldeCaisse, unite: "FCFA", alerte: soldeCaisse < 0 },
+      { cle: "solde_banque_comptable", label: "Solde comptable des banques (521) en fin de période", valeur: soldeBanque, unite: "FCFA", alerte: soldeBanque < 0 },
+    ],
+    listes: [
+      {
+        titre: "Erreurs bloquantes",
+        vide: "Aucune erreur bloquante.",
+        total: bloquants.length,
+        elements: bloquants.slice(0, LISTE_LONGUE).map(constat),
+      },
+      {
+        titre: "Compte d'attente à imputer",
+        vide: "Le compte d'attente est soldé.",
+        total: attente.length,
+        elements: [...attente]
+          .sort((a, b) => b.delaiJours - a.delaiJours)
+          .slice(0, LISTE_LONGUE)
+          .map((l) => ({
+            libelle: `${l.reference} — ${l.libelle}`,
+            detail: `${fcfa(l.montant)} · ${dateFr(l.date)}, depuis ${l.delaiJours} j · ${l.aPiece ? "pièce jointe" : "sans pièce justificative"}`,
+            alerte: attenteAncienne.includes(l),
+          })),
+      },
+      {
+        titre: "Anomalies à examiner",
+        vide: "Aucune anomalie signalée.",
+        total: anomalies.length,
+        elements: anomalies.slice(0, LISTE_LONGUE).map(constat),
+      },
+      {
+        titre: "Déclaration de TVA",
+        vide: "",
+        elements: [
+          {
+            libelle: `Période ${periodeTva}`,
+            detail: !declaration ? "non enregistrée" : tvaDeclaree ? "validée" : "en brouillon, non validée",
+            alerte: !tvaDeclaree,
+          },
+        ],
+      },
+    ],
+    note: "Comptabilité générale d'AfriGes, toute l'entreprise : contrôles de cohérence, compte d'attente, rapprochements et TVA. Les écritures en attente et le solde du compte d'attente sont à la date de consultation ; les flux (produits, charges, TVA) sur la période ; les soldes de trésorerie à la fin de la période. Les corrections se font dans AfriGes.",
+  };
+}
+
 export class AucunBesoin extends Error {}
 export class DemandeurInconnu extends Error {}
 
@@ -665,6 +791,7 @@ const CALCULS: Record<SourceAfriflow, (f: Filtre) => Promise<Omit<DonneesAfriflo
   CREDIT: credit,
   LIVRAISONS: livraisons,
   REAPPRO: reappro,
+  COMPTA: compta,
 };
 
 export class PointDeVenteInconnu extends Error {}
@@ -672,7 +799,8 @@ export class PointDeVenteInconnu extends Error {}
 /** Données d'une source pour [du, au], filtrées sur un point de vente (code) si fourni. */
 export async function donneesAfriflow(source: SourceAfriflow, du: Date, au: Date, codePdv?: string | null, occurrence?: string | null): Promise<DonneesAfriflow> {
   let pdv: Filtre["pdv"] = null;
-  if (codePdv) {
+  // La comptabilité générale n'est pas tenue par point de vente : filtre ignoré.
+  if (codePdv && source !== "COMPTA") {
     pdv = await prisma.pointDeVente.findUnique({ where: { code: codePdv }, select: { id: true, code: true, nom: true } });
     if (!pdv) throw new PointDeVenteInconnu(codePdv);
   }

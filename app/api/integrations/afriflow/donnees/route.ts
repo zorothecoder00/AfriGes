@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { afriflowAutorise, donneesAfriflow, PointDeVenteInconnu, SOURCES_AFRIFLOW, type SourceAfriflow } from "@/lib/afriflow";
 
 /**
- * GET /api/integrations/afriflow/donnees?source=CAISSE|VENTES|STOCK|CREDIT|LIVRAISONS|REAPPRO&du=<ISO>&au=<ISO>[&pdv=<code>][&occurrence=<id AfriFlow>]
+ * GET /api/integrations/afriflow/donnees?source=CAISSE|VENTES|STOCK|CREDIT|LIVRAISONS|REAPPRO|COMPTA&du=<ISO>&au=<ISO>[&pdv=<code>][&occurrence=<id AfriFlow>]
  * Chiffres AfriGes d'une période pour le contrôle des activités récurrentes dans AfriFlow
- * (clôture de caisse, ventes, stocks, crédit, livraisons, réapprovisionnement). Lecture seule.
+ * (clôture de caisse, ventes, stocks, crédit, livraisons, réapprovisionnement, comptabilité). Lecture seule.
  * Sécurité : Authorization: Bearer <AFRIFLOW_ERP_SECRET>. Format : voir lib/afriflow.ts.
  */
 const PERIODE_MAX_JOURS = 400;
