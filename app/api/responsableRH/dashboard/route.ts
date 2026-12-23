@@ -147,7 +147,7 @@ export async function GET() {
           profilRH: {
             select: {
               id: true, matricule: true,
-              gestionnaire: { select: { member: { select: { nom: true, prenom: true, photo: true } } } },
+              gestionnaire: { select: { member: { select: { nom: true, prenom: true } } } },
             },
           },
         },
@@ -205,7 +205,6 @@ export async function GET() {
       matricule:   e.profilRH.matricule,
       nom:         e.profilRH.gestionnaire.member.nom,
       prenom:      e.profilRH.gestionnaire.member.prenom,
-      photo:       e.profilRH.gestionnaire.member.photo,
       noteGlobale: Number(e.noteGlobale),
     });
 

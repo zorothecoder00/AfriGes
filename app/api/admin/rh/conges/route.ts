@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
             select: {
               id: true, matricule: true,
               gestionnaire: {
-                select: { member: { select: { id: true, nom: true, prenom: true, photo: true } } },
+                select: { member: { select: { id: true, nom: true, prenom: true } } },
               },
             },
           },

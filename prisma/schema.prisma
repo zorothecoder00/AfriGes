@@ -1286,6 +1286,8 @@ model Client {
   @@index([niveauRisque])
   @@index([ville])
   @@index([commune])
+  @@index([pointDeVenteId])
+  @@index([agentTerrainId])
 }
 
 // ============================================================
@@ -4534,6 +4536,9 @@ model SessionCaisse {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([pointDeVenteId])
+  @@index([caissierId])
 }
 
 // Petite caisse RPV — liée automatiquement à la grande caisse du caissier
@@ -4582,6 +4587,8 @@ model OperationCaissePDV {
   beneficiaire   User? @relation("OperationsCaissePDVBeneficiaire", fields: [beneficiaireId], references: [id])
 
   ficheDecaissement FicheDecaissement?
+
+  @@index([caissePDVId])
 }
 
 model OperationCaisse {
@@ -4608,6 +4615,8 @@ model OperationCaisse {
   beneficiaire   User? @relation("OperationsCaisseBeneficiaire", fields: [beneficiaireId], references: [id])
 
   ficheDecaissement FicheDecaissement?
+
+  @@index([sessionId])
 }
 
 model TransfertCaisse {
@@ -4718,6 +4727,11 @@ model VenteDirecte {
   @@index([vendeurId])
   @@index([creditClientId])
   @@index([campagneId])
+  @@index([clientId])
+  @@index([sessionCaisseId])
+  @@index([caissePDVId])
+  @@index([createdAt])
+  @@index([pointDeVenteId, createdAt])
 }
 
 model LigneVenteDirecte {
@@ -4731,6 +4745,9 @@ model LigneVenteDirecte {
 
   vente   VenteDirecte @relation(fields: [venteId], references: [id], onDelete: Cascade)
   produit Produit?     @relation(fields: [produitId], references: [id])
+
+  @@index([venteId])
+  @@index([produitId])
 }
 
 // ============================================================
@@ -4919,6 +4936,10 @@ model SouscriptionPack {
   updatedAt DateTime @updatedAt
 
   @@index([campagneId])
+  @@index([clientId])
+  @@index([userId])
+  @@index([packId])
+  @@index([statut])
 }
 
 model VersementPack {
@@ -4939,6 +4960,9 @@ model VersementPack {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([souscriptionId])
+  @@index([statut, datePaiement])
 }
 
 model EcheancePack {

@@ -4,10 +4,9 @@ import bcrypt from 'bcryptjs'
 import GoogleProvider from 'next-auth/providers/google'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { NextAuthOptions } from 'next-auth'
+import { urlPhoto } from '@/lib/photoProfil'
+import { compteSession, REVALIDATE_INTERVAL_MS } from '@/lib/sessionCache'
 
-// Fenêtre de revalidation DB du token dans le callback jwt (voir plus bas) :
-// au-delà, on refait le contrôle etat/tokenVersion/mustChangePassword en base.
-const REVALIDATE_INTERVAL_MS = 60_000
 
 export const authOptions: NextAuthOptions = {
 	providers: [
@@ -59,7 +58,8 @@ export const authOptions: NextAuthOptions = {
 					name: `${user.prenom}  ${user.nom}`,// NextAuth attend un champ name
 					email: user.email,
 					role: user.role,
-					photo: user.photo ?? undefined,
+					// URL et non base64 : cette valeur finit dans le cookie de session.
+					photo: urlPhoto(user.id, user.photo) ?? undefined,
 				}
 			}
 		})
@@ -84,7 +84,7 @@ export const authOptions: NextAuthOptions = {
 		  }
 		  return true
 		},
-		async jwt({ token, user, account }){
+		async jwt({ token, user, account, trigger }){
 			if(user){
 				// Pour une connexion Google, `user.id` est l'identifiant Google (sub),
 				// PAS l'id de notre table User. On résout donc l'utilisateur par email
@@ -101,7 +101,7 @@ export const authOptions: NextAuthOptions = {
 					token.prenom = g.prenom
 					token.nom    = g.nom
 					token.role   = g.role ?? null
-					token.photo  = g.photo ?? user.image ?? null
+					token.photo  = urlPhoto(g.id, g.photo) ?? user.image ?? null
 				} else {
 					dbUserId     = Number(user.id)
 					token.id     = user.id
@@ -127,28 +127,24 @@ export const authOptions: NextAuthOptions = {
 				token.tokenVersion = dbUser?.tokenVersion ?? 0
 				token.mustChangePassword = dbUser?.mustChangePassword ?? false
 				token.lastChecked = Date.now()
-			} else if (Date.now() - ((token.lastChecked as number) ?? 0) < REVALIDATE_INTERVAL_MS) {
-				// Revalidé récemment (< 60s) : le callback jwt tourne à CHAQUE
-				// getServerSession() (donc à chaque appel API d'une même page,
-				// souvent plusieurs par navigation) — sans ce throttle, on
-				// refait 2 requêtes DB (User + Gestionnaire) par appel, ce qui
-				// multiplie inutilement les allers-retours et sature le pool
-				// de connexions. On fait confiance au token en cache le temps
-				// de la fenêtre ; la révocation reste effective en < 60s.
-			} else {
-				// Requêtes suivantes : vérifier que le compte est toujours actif
-				// et que le token n'a pas été révoqué (force_disconnect)
-				// On rafraîchit aussi gestionnaireRole au cas où il a changé depuis le login
-				const [dbUser, gestionnaire] = await Promise.all([
-					prisma.user.findUnique({
-						where: { id: Number(token.id) },
-						select: { etat: true, tokenVersion: true, mustChangePassword: true, prenom: true, nom: true, photo: true },
-					}),
-					prisma.gestionnaire.findUnique({
-						where: { memberId: Number(token.id) },
-						select: { role: true },
-					}),
-				])
+			} else if (
+				trigger === "update" ||
+				// Jetons émis avant le passage aux URL : la photo base64 y est encore.
+				(token.photo as string | null | undefined)?.startsWith("data:") ||
+				Date.now() - ((token.lastChecked as number) ?? 0) >= REVALIDATE_INTERVAL_MS
+			) {
+				// Vérifier que le compte est toujours actif et que le token n'a pas été
+				// révoqué (force_disconnect), au plus une lecture DB par minute et par
+				// utilisateur (lib/sessionCache.ts). session.update() force la relecture
+				// pour refléter tout de suite une mise à jour du profil.
+				const userId = Number(token.id)
+				let { luLe, compte } = await compteSession(userId, trigger === "update")
+				if (compte.dbUser?.tokenVersion !== token.tokenVersion) {
+					// Le cache peut dater d'avant une reconnexion (nouveau mot de passe) :
+					// on confirme en base avant de déclarer la session révoquée.
+					({ luLe, compte } = await compteSession(userId, true))
+				}
+				const { dbUser } = compte
 				if (
 					!dbUser ||
 					dbUser.etat === "SUSPENDU" ||
@@ -158,14 +154,13 @@ export const authOptions: NextAuthOptions = {
 				} else {
 					delete token.error
 					token.mustChangePassword = dbUser.mustChangePassword
-					token.gestionnaireRole = gestionnaire?.role ?? null
-					// Rafraîchit nom/prénom/photo depuis la DB : la mise à jour du profil
-					// (page Paramètres) se reflète alors immédiatement via session.update().
+					token.gestionnaireRole = compte.gestionnaireRole
 					token.prenom = dbUser.prenom
 					token.nom    = dbUser.nom
-					token.photo  = dbUser.photo ?? null
 				}
-				token.lastChecked = Date.now()
+				token.photo = compte.photo
+				// Date de la lecture réelle : cache et cookie ne cumulent pas leurs délais.
+				token.lastChecked = luLe
 			}
 			return token
 		},

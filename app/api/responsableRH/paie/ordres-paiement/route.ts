@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
           select: {
             id: true, matricule: true, departement: true,
             gestionnaire: {
-              select: { member: { select: { nom: true, prenom: true, photo: true } } },
+              select: { member: { select: { nom: true, prenom: true } } },
             },
           },
         },

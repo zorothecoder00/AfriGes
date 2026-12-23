@@ -86,7 +86,6 @@ export async function GET(req: Request) {
           prenom: true,
           email: true,
           role: true,
-          photo: true,
           createdAt: true,
         },
       }),

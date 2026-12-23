@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
         ...(epingle        ? { epingle: epingle === "true" }       : {}),
       },
       include: {
-        auteur: { select: { id: true, nom: true, prenom: true, photo: true } },
+        auteur: { select: { id: true, nom: true, prenom: true } },
       },
       orderBy: [{ epingle: "desc" }, { createdAt: "desc" }],
       take: limit,

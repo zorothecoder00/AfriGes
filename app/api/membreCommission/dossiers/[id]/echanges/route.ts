@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
     const { id } = await params;
     const echanges = await prisma.echangeInterCommission.findMany({
       where: { dossierId: parseInt(id) },
-      include: { auteur: { select: { id: true, nom: true, prenom: true, photo: true } } },
+      include: { auteur: { select: { id: true, nom: true, prenom: true } } },
       orderBy: { createdAt: "asc" },
     });
 

@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
         ...(type ? { type: type as TypeObservationComm } : {}),
       },
       include: {
-        auteur: { select: { id: true, nom: true, prenom: true, photo: true } },
+        auteur: { select: { id: true, nom: true, prenom: true } },
       },
       orderBy: [{ epingle: "desc" }, { createdAt: "desc" }],
       take: limit,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthSession } from "@/lib/auth";
 import { estAutoriseMessagerie } from "@/lib/messagerie";
+import { urlsPhotos } from "@/lib/photoProfil";
 
 /**
  * GET ?q=<texte> — recherche plein texte dans les messages des conversations de
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim();
   if (q.length < 2) return NextResponse.json({ data: [] });
 
-  const personne = { select: { id: true, nom: true, prenom: true, email: true, photo: true, role: true, gestionnaire: { select: { role: true, actif: true } } } };
+  const personne = { select: { id: true, nom: true, prenom: true, email: true, role: true, gestionnaire: { select: { role: true, actif: true } } } };
   const messages = await prisma.messageChat.findMany({
     where: {
       supprime: false,
@@ -34,12 +35,14 @@ export async function GET(req: Request) {
     },
   });
 
+  const photos = await urlsPhotos(messages.flatMap((m) => [m.conversation.utilisateurA.id, m.conversation.utilisateurB.id]));
+
   const data = messages.map((m) => {
     const autre = m.conversation.utilisateurAId === userId ? m.conversation.utilisateurB : m.conversation.utilisateurA;
     return {
       id: m.id, conversationId: m.conversationId, expediteurId: m.expediteurId, contenu: m.contenu, createdAt: m.createdAt,
       autreParticipant: {
-        id: autre.id, nom: autre.nom, prenom: autre.prenom, email: autre.email, photo: autre.photo,
+        id: autre.id, nom: autre.nom, prenom: autre.prenom, email: autre.email, photo: photos.get(autre.id) ?? null,
         role: autre.role, gestionnaireRole: autre.gestionnaire?.actif ? autre.gestionnaire.role : null,
       },
     };

@@ -9,7 +9,13 @@
  * un seul classeur — pour exporter d'un coup des sections de formes différentes,
  * ex. un dashboard avec KPIs + listes + séries temporelles).
  */
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
+
+/** exceljs (~950 Ko) n'est téléchargé qu'au premier export, pas à l'ouverture des pages. */
+async function creerClasseur(): Promise<ExcelJS.Workbook> {
+  const { default: Excel } = await import("exceljs");
+  return new Excel.Workbook();
+}
 
 export type XlsxColumnType = "text" | "number" | "currency" | "date" | "datetime";
 
@@ -228,7 +234,7 @@ export async function exportToXlsx<T extends Record<string, any>>(
   if (rows.length === 0) return;
 
   const { sheetName = "Export" } = options;
-  const wb = new ExcelJS.Workbook();
+  const wb = await creerClasseur();
   wb.creator = "AfriGes";
   wb.created = new Date();
   const ws = wb.addWorksheet(sheetName);
@@ -253,7 +259,7 @@ export async function exportRowsToXlsx(
   if (rows.length === 0) return;
 
   const { sheetName = "Export" } = options;
-  const wb = new ExcelJS.Workbook();
+  const wb = await creerClasseur();
   wb.creator = "AfriGes";
   wb.created = new Date();
   const ws = wb.addWorksheet(sheetName);
@@ -281,7 +287,7 @@ export async function exportMultiSheetXlsx(
   const utiles = sheets.filter((s) => s.rows.length > 0);
   if (utiles.length === 0) return;
 
-  const wb = new ExcelJS.Workbook();
+  const wb = await creerClasseur();
   wb.creator = "AfriGes";
   wb.created = new Date();
 

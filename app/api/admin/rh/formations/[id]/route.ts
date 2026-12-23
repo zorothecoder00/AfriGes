@@ -12,7 +12,7 @@ const INCLUDE = {
       profilRH: {
         select: {
           id: true, matricule: true,
-          gestionnaire: { select: { member: { select: { id: true, nom: true, prenom: true, photo: true } } } },
+          gestionnaire: { select: { member: { select: { id: true, nom: true, prenom: true } } } },
         },
       },
     },

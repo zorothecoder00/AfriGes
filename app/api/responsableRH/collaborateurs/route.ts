@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
               id: true, role: true, actif: true,
               member: {
                 select: {
-                  id: true, nom: true, prenom: true, email: true, telephone: true, photo: true,
+                  id: true, nom: true, prenom: true, email: true, telephone: true,
                   affectationsPDV: {
                     where:  { actif: true },
                     select: { pointDeVente: { select: { id: true, nom: true, code: true } } },

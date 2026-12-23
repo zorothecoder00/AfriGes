@@ -26,7 +26,7 @@ export async function GET() {
         const [membres, prochaine, plansAssignes, dossiersEnCours, obsRecentes] = await Promise.all([
           prisma.membreCommissionRIA.findMany({
             where: { typeCommission: m.typeCommission, actif: true },
-            include: { user: { select: { id: true, nom: true, prenom: true, photo: true } } },
+            include: { user: { select: { id: true, nom: true, prenom: true } } },
           }),
           prisma.reunionCommissionRIA.findFirst({
             where: { typeCommission: m.typeCommission, statut: "PLANIFIEE", dateHeure: { gte: new Date() } },

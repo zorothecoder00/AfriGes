@@ -3,7 +3,6 @@
 import { useState, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import ExcelJS from "exceljs";
 import {
   ArrowLeft, Loader2, Upload, FileDown, CheckCircle2, XCircle, Play, Save, FileSpreadsheet,
 } from "lucide-react";
@@ -34,6 +33,7 @@ function parseCsv(text: string): string[][] {
 }
 
 async function parseXlsx(buf: ArrayBuffer): Promise<string[][]> {
+  const { default: ExcelJS } = await import("exceljs"); // chargé seulement à l'import d'un fichier
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
   const ws = wb.worksheets[0];

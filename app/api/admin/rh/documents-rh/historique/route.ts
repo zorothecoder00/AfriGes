@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       select: {
         id: true,
         matricule: true,
-        gestionnaire: { select: { member: { select: { nom: true, prenom: true, photo: true } } } },
+        gestionnaire: { select: { member: { select: { nom: true, prenom: true } } } },
       },
     });
     if (!profil) return NextResponse.json({ error: "Collaborateur introuvable" }, { status: 404 });

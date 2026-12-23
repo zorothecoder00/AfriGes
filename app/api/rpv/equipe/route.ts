@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
         user: {
           select: {
             id: true, nom: true, prenom: true, email: true,
-            telephone: true, etat: true, photo: true, dateAdhesion: true,
+            telephone: true, etat: true, dateAdhesion: true,
             gestionnaire: { select: { id: true, role: true, actif: true } },
           },
         },
@@ -175,7 +175,6 @@ export async function GET(req: NextRequest) {
           email:        a.user.email,
           telephone:    a.user.telephone,
           etat:         a.user.etat,
-          photo:        a.user.photo,
           dateAdhesion: a.user.dateAdhesion.toISOString(),
         },
         performance: perfMap[a.user.id] ?? null,

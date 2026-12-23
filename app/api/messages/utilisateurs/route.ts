@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthSession } from "@/lib/auth";
 import { estAutoriseMessagerie } from "@/lib/messagerie";
+import { urlsPhotos } from "@/lib/photoProfil";
 
 /**
  * GET /api/messages/utilisateurs?search=
@@ -36,15 +37,17 @@ export async function GET(req: Request) {
         : {}),
     },
     select: {
-      id: true, nom: true, prenom: true, email: true, photo: true, role: true,
+      id: true, nom: true, prenom: true, email: true, role: true,
       gestionnaire: { select: { role: true, actif: true } },
     },
     orderBy: [{ prenom: "asc" }, { nom: "asc" }],
     take: 30,
   });
 
+  const photos = await urlsPhotos(users.map((u) => u.id));
+
   const data = users.map((u) => ({
-    id: u.id, nom: u.nom, prenom: u.prenom, email: u.email, photo: u.photo,
+    id: u.id, nom: u.nom, prenom: u.prenom, email: u.email, photo: photos.get(u.id) ?? null,
     role: u.role, gestionnaireRole: u.gestionnaire?.actif ? u.gestionnaire.role : null,
   }));
 

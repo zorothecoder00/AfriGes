@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAuthSession } from "@/lib/auth";
 import { notify } from "@/lib/notifications";
 import { getOrCreateConversation, estAutoriseMessagerie } from "@/lib/messagerie";
+import { urlsPhotos } from "@/lib/photoProfil";
 
 /**
  * Messagerie instantanée — réservée aux gestionnaires (Admin/Super-admin ou profil
@@ -24,11 +25,15 @@ export async function GET() {
     where: { OR: [{ utilisateurAId: userId }, { utilisateurBId: userId }] },
     orderBy: { dernierMessageAt: "desc" },
     include: {
-      utilisateurA: { select: { id: true, nom: true, prenom: true, email: true, photo: true, role: true, gestionnaire: { select: { role: true, actif: true } } } },
-      utilisateurB: { select: { id: true, nom: true, prenom: true, email: true, photo: true, role: true, gestionnaire: { select: { role: true, actif: true } } } },
+      utilisateurA: { select: { id: true, nom: true, prenom: true, email: true, role: true, gestionnaire: { select: { role: true, actif: true } } } },
+      utilisateurB: { select: { id: true, nom: true, prenom: true, email: true, role: true, gestionnaire: { select: { role: true, actif: true } } } },
       messages: { orderBy: { createdAt: "desc" }, take: 1, select: { contenu: true, createdAt: true, expediteurId: true, pieceJointeNom: true, supprime: true } },
     },
   });
+
+  const photos = await urlsPhotos(
+    conversations.map((c) => (c.utilisateurAId === userId ? c.utilisateurBId : c.utilisateurAId)),
+  );
 
   const data = await Promise.all(
     conversations.map(async (c) => {
@@ -39,7 +44,7 @@ export async function GET() {
       return {
         id: c.id,
         autreParticipant: {
-          id: autre.id, nom: autre.nom, prenom: autre.prenom, email: autre.email, photo: autre.photo,
+          id: autre.id, nom: autre.nom, prenom: autre.prenom, email: autre.email, photo: photos.get(autre.id) ?? null,
           role: autre.role, gestionnaireRole: autre.gestionnaire?.actif ? autre.gestionnaire.role : null,
         },
         dernierMessage: c.messages[0]

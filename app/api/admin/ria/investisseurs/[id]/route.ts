@@ -18,7 +18,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
       where: { memberId: userId, OR: [{ role: "INVESTISSEUR_RIA" }, { profilRIA: { isNot: null } }] },
       include: {
         member: {
-          select: { id: true, nom: true, prenom: true, email: true, telephone: true, photo: true, adresse: true, etat: true, dateAdhesion: true },
+          select: { id: true, nom: true, prenom: true, email: true, telephone: true, adresse: true, etat: true, dateAdhesion: true },
         },
         profilRIA: {
           include: {

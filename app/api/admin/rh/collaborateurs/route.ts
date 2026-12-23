@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
               member: {
                 select: {
                   id: true, nom: true, prenom: true,
-                  email: true, telephone: true, photo: true,
+                  email: true, telephone: true,
                   affectationsPDV: {
                     where: { actif: true },
                     select: { pointDeVente: { select: { id: true, nom: true, code: true } } },

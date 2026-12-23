@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
         profilRH: {
           select: {
             id: true, matricule: true, fonction: true, departement: true,
-            gestionnaire: { select: { member: { select: { nom: true, prenom: true, photo: true } } } },
+            gestionnaire: { select: { member: { select: { nom: true, prenom: true } } } },
             planCarriere: { select: { prochainPosteVise: true, dateRevision: true } },
             competences:  { where: { actif: true }, select: { niveau: true, competence: { select: { nom: true, type: true } } }, take: 5 },
           },

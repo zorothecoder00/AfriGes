@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
     const [membres, reunions, resolutions, plansAction, observations] = await Promise.all([
       prisma.membreCommissionRIA.findMany({
         where: { typeCommission, actif: true },
-        include: { user: { select: { id: true, nom: true, prenom: true, photo: true } } },
+        include: { user: { select: { id: true, nom: true, prenom: true } } },
         orderBy: { role: "asc" },
       }),
       prisma.reunionCommissionRIA.findMany({

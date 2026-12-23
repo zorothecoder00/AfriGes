@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
         actif: true,
       },
       include: {
-        user: { select: { id: true, nom: true, prenom: true, email: true, photo: true } },
+        user: { select: { id: true, nom: true, prenom: true, email: true } },
       },
       orderBy: [{ typeCommission: "asc" }, { role: "asc" }],
     });
