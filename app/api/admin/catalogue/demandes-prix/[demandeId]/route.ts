@@ -65,14 +65,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const agence = await resoudreAgenceOperation(prisma, userId);
 
   await prisma.$transaction(async (tx) => {
+    // En cas de doublon, viser la ligne réellement appliquée : active, puis manuelle.
+    const ligneAppliquee: Prisma.PrixProduitOrderByWithRelationInput[] = [{ actif: "desc" }, { auto: "asc" }];
     // Applique le prix sur le produit (socle) + miroir ligne de prix GLOBAL.
     if (demande.champ === "VENTE") {
       await tx.produit.update({ where: { id: demande.produitId }, data: { prixUnitaire: new Prisma.Decimal(nouveauPrix) } });
-      const ligne = await tx.prixProduit.findFirst({ where: { produitId: demande.produitId, type: "DETAIL", portee: "GLOBAL" }, select: { id: true } });
+      const ligne = await tx.prixProduit.findFirst({ where: { produitId: demande.produitId, type: "DETAIL", portee: "GLOBAL" }, orderBy: ligneAppliquee, select: { id: true } });
       if (ligne) await tx.prixProduit.update({ where: { id: ligne.id }, data: { montant: new Prisma.Decimal(nouveauPrix) } });
     } else {
       await tx.produit.update({ where: { id: demande.produitId }, data: { prixAchat: new Prisma.Decimal(nouveauPrix) } });
-      const ligne = await tx.prixProduit.findFirst({ where: { produitId: demande.produitId, type: "ACHAT", portee: "GLOBAL" }, select: { id: true } });
+      const ligne = await tx.prixProduit.findFirst({ where: { produitId: demande.produitId, type: "ACHAT", portee: "GLOBAL" }, orderBy: ligneAppliquee, select: { id: true } });
       if (ligne) await tx.prixProduit.update({ where: { id: ligne.id }, data: { montant: new Prisma.Decimal(nouveauPrix) } });
     }
 

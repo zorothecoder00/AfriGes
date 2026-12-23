@@ -156,7 +156,7 @@ export default function TarificationTab({ produitId }: { produitId: number }) {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.message ?? "Erreur");
-      toast.success("Prix recalculés et appliqués ✓");
+      toast.success(j.data.prixManuelConserve ? "Prix recalculés — le prix de détail saisi à la main reste appliqué" : "Prix recalculés et appliqués ✓");
       setApercu(j.data.calcul); load();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
     finally { setBusyAuto(false); }

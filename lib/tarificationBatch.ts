@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { TypePrix, PorteePrix } from "@prisma/client";
+import { TypePrix } from "@prisma/client";
+import { rangPrix } from "@/lib/tarification";
 
 /**
  * Résolution de prix **batchée** (Catalogue §4/§8) — SERVEUR.
@@ -8,8 +9,6 @@ import { TypePrix, PorteePrix } from "@prisma/client";
  * de vente sans N+1. Ne gère que les portées GLOBAL et AGENCE (les portées
  * VILLE/REGION restent résolues au cas par cas côté checkout via `resoudrePrix`).
  */
-
-const PRIORITE_PORTEE: Record<PorteePrix, number> = { AGENCE: 3, VILLE: 2, REGION: 1, GLOBAL: 0 };
 
 /**
  * Renvoie, pour chaque produit, le montant applicable par type demandé
@@ -32,10 +31,10 @@ export async function resoudrePrixBatch(
       OR: [{ dateDebut: null }, { dateDebut: { lte: now } }],
       AND: [{ OR: [{ dateFin: null }, { dateFin: { gte: now } }] }],
     },
-    select: { produitId: true, type: true, montant: true, portee: true, pointDeVenteId: true },
+    select: { produitId: true, type: true, montant: true, portee: true, auto: true, pointDeVenteId: true },
   });
 
-  // Garde la ligne la plus spécifique (AGENCE > GLOBAL) par (produit, type).
+  // Garde la ligne la plus spécifique (AGENCE > GLOBAL, puis manuel > auto) par (produit, type).
   const best = new Map<string, { montant: number; prio: number }>();
   for (const l of lignes) {
     const geoOk =
@@ -43,7 +42,7 @@ export async function resoudrePrixBatch(
       (l.portee === "AGENCE" && ctx.pointDeVenteId != null && l.pointDeVenteId === ctx.pointDeVenteId);
     if (!geoOk) continue;
     const key = `${l.produitId}:${l.type}`;
-    const prio = PRIORITE_PORTEE[l.portee];
+    const prio = rangPrix(l);
     const cur = best.get(key);
     if (!cur || prio > cur.prio) best.set(key, { montant: Number(l.montant), prio });
   }

@@ -19,6 +19,15 @@ export { TYPES_PRIX, TYPE_PRIX_LABEL };
 // Priorité de portée : plus la portée est précise, plus le prix prime.
 const PRIORITE_PORTEE: Record<PorteePrix, number> = { AGENCE: 3, VILLE: 2, REGION: 1, GLOBAL: 0 };
 
+/**
+ * Rang d'une ligne de prix (le plus haut l'emporte) : d'abord la portée la plus
+ * précise puis, à portée égale, un prix saisi à la main avant un prix calculé
+ * automatiquement. Règle unique, partagée par toutes les résolutions de prix.
+ */
+export function rangPrix(l: { portee: PorteePrix; auto: boolean }): number {
+  return PRIORITE_PORTEE[l.portee] * 2 + (l.auto ? 0 : 1);
+}
+
 export interface ContexteGeo {
   pointDeVenteId?: number | null;
   ville?: string | null;
@@ -41,7 +50,8 @@ function correspondGeo(
 /**
  * Résout le montant applicable d'un type de prix pour un produit dans un contexte
  * géographique donné : parmi les lignes actives et valides, on prend la plus
- * spécifique (AGENCE > VILLE > REGION > GLOBAL). Renvoie null si aucune ne matche.
+ * spécifique (AGENCE > VILLE > REGION > GLOBAL), le prix manuel primant sur
+ * l'automatique à portée égale. Renvoie null si aucune ne matche.
  */
 export async function resoudrePrix(
   produitId: number,
@@ -55,12 +65,12 @@ export async function resoudrePrix(
       OR: [{ dateDebut: null }, { dateDebut: { lte: now } }],
       AND: [{ OR: [{ dateFin: null }, { dateFin: { gte: now } }] }],
     },
-    select: { montant: true, portee: true, pointDeVenteId: true, ville: true, region: true },
+    select: { montant: true, portee: true, auto: true, pointDeVenteId: true, ville: true, region: true },
   });
 
   const candidats = lignes
     .filter((l) => correspondGeo(l, ctx))
-    .sort((a, b) => PRIORITE_PORTEE[b.portee] - PRIORITE_PORTEE[a.portee]);
+    .sort((a, b) => rangPrix(b) - rangPrix(a));
 
   return candidats.length > 0 ? Number(candidats[0].montant) : null;
 }
@@ -83,7 +93,7 @@ export async function resolveurGrillesPrix(
       OR: [{ dateDebut: null }, { dateDebut: { lte: now } }],
       AND: [{ OR: [{ dateFin: null }, { dateFin: { gte: now } }] }],
     },
-    select: { produitId: true, type: true, montant: true, portee: true, pointDeVenteId: true, ville: true, region: true },
+    select: { produitId: true, type: true, montant: true, portee: true, auto: true, pointDeVenteId: true, ville: true, region: true },
   });
 
   const parProduit = new Map<number, typeof lignes>();
@@ -99,7 +109,7 @@ export async function resolveurGrillesPrix(
     for (const type of TYPES_PRIX) {
       const best = candidats
         .filter((l) => l.type === type)
-        .sort((a, b) => PRIORITE_PORTEE[b.portee] - PRIORITE_PORTEE[a.portee])[0];
+        .sort((a, b) => rangPrix(b) - rangPrix(a))[0];
       out[type] = best ? Number(best.montant) : null;
     }
     return out;

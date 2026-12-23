@@ -43,19 +43,33 @@ export async function POST(req: Request, { params }: Ctx) {
   }
 
   const userId = Number(session.user.id);
-  await prisma.$transaction(async (tx) => {
+  const now = new Date();
+  const prixManuelConserve = await prisma.$transaction(async (tx) => {
+    // Un prix de détail global saisi à la main prime sur le calcul automatique :
+    // Produit.prixUnitaire (son miroir) et l'historique ne doivent alors pas bouger.
+    const manuel = await tx.prixProduit.findFirst({
+      where: {
+        produitId, type: "DETAIL", portee: "GLOBAL", auto: false, actif: true,
+        OR: [{ dateDebut: null }, { dateDebut: { lte: now } }],
+        AND: [{ OR: [{ dateFin: null }, { dateFin: { gte: now } }] }],
+      },
+      select: { id: true },
+    });
     // Prix de vente (détail) → Produit.prixUnitaire + ligne AUTO DETAIL globale.
-    await tx.produit.update({ where: { id: produitId }, data: { prixUnitaire: new Prisma.Decimal(calcul.prixVente) } });
+    if (!manuel) await tx.produit.update({ where: { id: produitId }, data: { prixUnitaire: new Prisma.Decimal(calcul.prixVente) } });
     await upsertPrixAuto(tx, produitId, "DETAIL", calcul.prixVente, userId);
     await upsertPrixAuto(tx, produitId, "REVIENT", calcul.prixRevient, userId);
     if (calcul.prixCredit != null) await upsertPrixAuto(tx, produitId, "CREDIT", calcul.prixCredit, userId);
 
-    await enregistrerChangementPrix(tx, {
-      produitId, nouveauPrixVente: calcul.prixVente, source: "MANUEL",
-      motif: "Recalcul automatique (moteur de prix)", userId,
-    });
+    if (!manuel) {
+      await enregistrerChangementPrix(tx, {
+        produitId, nouveauPrixVente: calcul.prixVente, source: "MANUEL",
+        motif: "Recalcul automatique (moteur de prix)", userId,
+      });
+    }
     await auditLog(tx, userId, "PRIX_AUTO_APPLIQUE", "Produit", produitId);
+    return !!manuel;
   });
 
-  return NextResponse.json({ data: { calcul, applique: true } });
+  return NextResponse.json({ data: { calcul, applique: true, prixManuelConserve } });
 }
