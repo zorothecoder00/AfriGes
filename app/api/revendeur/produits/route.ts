@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRevendeurSession } from "@/lib/authRevendeur";
-import { prixRevendeur } from "@/lib/revendeur";
+import { resolveurPrixRevendeur } from "@/lib/revendeur";
 
 /**
  * GET /api/revendeur/produits — catalogue disponible au PDV de rattachement
@@ -36,13 +36,14 @@ export async function GET(req: Request) {
       take: 100,
     });
 
-    const data = await Promise.all(stocks.map(async (s) => ({
+    const prixPour = await resolveurPrixRevendeur(stocks.map((s) => s.produit.id), profil.pointDeVenteId);
+    const data = stocks.map((s) => ({
       produitId: s.produit.id,
       nom: s.produit.nom,
       codeProduit: s.produit.codeProduit,
       stock: s.quantite,
-      prixUnitaire: await prixRevendeur(s.produit, profil.pointDeVenteId),
-    })));
+      prixUnitaire: prixPour(s.produit),
+    }));
 
     return NextResponse.json({ data });
   } catch (error) {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/authAdmin";
-import { grillePrixEffective, TYPES_PRIX, TYPE_PRIX_LABEL } from "@/lib/tarification";
+import { resolveurGrillesPrix, TYPES_PRIX, TYPE_PRIX_LABEL } from "@/lib/tarification";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -26,13 +26,12 @@ export async function GET(_req: Request, { params }: Ctx) {
     select: { id: true, nom: true, type: true },
   });
 
-  const global = await grillePrixEffective(produitId, {});
-  const agences = await Promise.all(
-    agencesActives.map(async (a) => ({
-      id: a.id, nom: a.nom, type: a.type,
-      prix: await grillePrixEffective(produitId, { pointDeVenteId: a.id }),
-    })),
-  );
+  const grillePour = await resolveurGrillesPrix([produitId]);
+  const global = grillePour(produitId, {});
+  const agences = agencesActives.map((a) => ({
+    id: a.id, nom: a.nom, type: a.type,
+    prix: grillePour(produitId, { pointDeVenteId: a.id }),
+  }));
 
   // Ne conserver que les types ayant au moins un prix (global ou sur une agence).
   const typesUtilises = TYPES_PRIX.filter(

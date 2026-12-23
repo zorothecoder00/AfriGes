@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/authAdmin";
-import { grillePrixEffective } from "@/lib/tarification";
+import { resolveurGrillesPrix } from "@/lib/tarification";
 import { resolveurPromotions } from "@/lib/promotionsServer";
 import { libelleRemise } from "@/lib/promotions";
 import type { ProduitSource } from "@/lib/vuesCatalogue";
@@ -38,10 +38,13 @@ export async function GET(_req: Request, { params }: Ctx) {
     },
   });
 
-  const promotionPour = await resolveurPromotions();
+  const [grillePour, promotionPour] = await Promise.all([
+    resolveurGrillesPrix(produits.map((p) => p.id)),
+    resolveurPromotions(),
+  ]);
 
-  const sources = await Promise.all(produits.map(async (p) => {
-    const grille = await grillePrixEffective(p.id, {});
+  const sources = produits.map((p) => {
+    const grille = grillePour(p.id, {});
     const promo = promotionPour(
       { id: p.id, categorieId: p.categorieId, familleId: p.familleId, marqueId: p.marqueId },
       {},
@@ -72,7 +75,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       historiquePrix: null,
     };
     return source;
-  }));
+  });
 
   return NextResponse.json({ data: { vue, sources } });
 }

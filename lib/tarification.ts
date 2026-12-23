@@ -65,28 +65,45 @@ export async function resoudrePrix(
   return candidats.length > 0 ? Number(candidats[0].montant) : null;
 }
 
+export type GrillePrix = Record<string, number | null>;
+
 /**
- * Grille de prix « effective » d'un produit dans un contexte donné : pour chaque
- * type, le montant applicable (ou null). Pratique pour l'affichage catalogue.
+ * Charge les lignes de prix de plusieurs produits en UNE requête et renvoie la
+ * fonction qui donne la grille « effective » d'un produit dans un contexte : pour
+ * chaque type, le montant applicable (ou null). À utiliser pour une liste de
+ * produits ou d'agences, au lieu d'appeler `resoudrePrix` en boucle.
  */
-export async function grillePrixEffective(produitId: number, ctx: ContexteGeo = {}): Promise<Record<string, number | null>> {
-  const out: Record<string, number | null> = {};
-  const now = new Date();
+export async function resolveurGrillesPrix(
+  produitIds: number[],
+  now: Date = new Date(),
+): Promise<(produitId: number, ctx?: ContexteGeo) => GrillePrix> {
   const lignes = await prisma.prixProduit.findMany({
     where: {
-      produitId, actif: true,
+      produitId: { in: [...new Set(produitIds)] }, actif: true,
       OR: [{ dateDebut: null }, { dateDebut: { lte: now } }],
       AND: [{ OR: [{ dateFin: null }, { dateFin: { gte: now } }] }],
     },
-    select: { type: true, montant: true, portee: true, pointDeVenteId: true, ville: true, region: true },
+    select: { produitId: true, type: true, montant: true, portee: true, pointDeVenteId: true, ville: true, region: true },
   });
-  for (const type of TYPES_PRIX) {
-    const best = lignes
-      .filter((l) => l.type === type && correspondGeo(l, ctx))
-      .sort((a, b) => PRIORITE_PORTEE[b.portee] - PRIORITE_PORTEE[a.portee])[0];
-    out[type] = best ? Number(best.montant) : null;
+
+  const parProduit = new Map<number, typeof lignes>();
+  for (const l of lignes) {
+    const liste = parProduit.get(l.produitId);
+    if (liste) liste.push(l);
+    else parProduit.set(l.produitId, [l]);
   }
-  return out;
+
+  return (produitId, ctx = {}) => {
+    const out: GrillePrix = {};
+    const candidats = (parProduit.get(produitId) ?? []).filter((l) => correspondGeo(l, ctx));
+    for (const type of TYPES_PRIX) {
+      const best = candidats
+        .filter((l) => l.type === type)
+        .sort((a, b) => PRIORITE_PORTEE[b.portee] - PRIORITE_PORTEE[a.portee])[0];
+      out[type] = best ? Number(best.montant) : null;
+    }
+    return out;
+  };
 }
 
 // ─── Moteur de prix automatique (Enterprise #6) ──────────────────────────────

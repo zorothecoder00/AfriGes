@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { grillePrixEffective } from "@/lib/tarification";
+import { resolveurGrillesPrix } from "@/lib/tarification";
 import { resolveurPromotions } from "@/lib/promotionsServer";
 import { libelleRemise } from "@/lib/promotions";
 import { projeterProduit, type ProduitSource } from "@/lib/vuesCatalogue";
@@ -76,10 +76,13 @@ export async function projeterCatalogue(opts: OptionsProjectionCatalogue): Promi
 
   const geo = { pointDeVenteId: opts.pointDeVenteId ?? null };
 
-  const promotionPour = await resolveurPromotions();
+  const [grillePour, promotionPour] = await Promise.all([
+    resolveurGrillesPrix(produits.map((p) => p.id)),
+    resolveurPromotions(),
+  ]);
 
-  const data = await Promise.all(produits.map(async (p) => {
-    const grille = await grillePrixEffective(p.id, geo);
+  const data = produits.map((p) => {
+    const grille = grillePour(p.id, geo);
     const promo  = promotionPour(
       { id: p.id, categorieId: p.categorieId, familleId: p.familleId, marqueId: p.marqueId },
       geo,
@@ -111,7 +114,7 @@ export async function projeterCatalogue(opts: OptionsProjectionCatalogue): Promi
     };
 
     return projeterProduit(vue.champsVisibles, vue.modeStock, source);
-  }));
+  });
 
   return {
     vue: { cle: vue.cle, nom: vue.nom, modeStock: vue.modeStock, champsVisibles: vue.champsVisibles },

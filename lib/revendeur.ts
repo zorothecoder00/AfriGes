@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { resoudrePrix } from "@/lib/tarification";
+import { resolveurGrillesPrix, resoudrePrix } from "@/lib/tarification";
 
 /**
  * Revendeurs / B2B (CDC digitalisation §5.6) — helpers serveur partagés entre
@@ -23,6 +23,21 @@ export async function prixRevendeur(
   const detail = await resoudrePrix(produit.id, "DETAIL", { pointDeVenteId }, now);
   if (detail != null) return detail;
   return Number(produit.prixUnitaire ?? 0) || 0;
+}
+
+/**
+ * Même règle que `prixRevendeur` pour une liste de produits, en une seule
+ * requête (affichage du catalogue revendeur).
+ */
+export async function resolveurPrixRevendeur(
+  produitIds: number[],
+  pointDeVenteId: number | null | undefined,
+): Promise<(produit: { id: number; prixUnitaire: number | { toString(): string } | null }) => number> {
+  const grillePour = await resolveurGrillesPrix(produitIds);
+  return (produit) => {
+    const grille = grillePour(produit.id, { pointDeVenteId });
+    return grille.GROS ?? grille.DETAIL ?? (Number(produit.prixUnitaire ?? 0) || 0);
+  };
 }
 
 /** Statistiques d'achat d'un revendeur — "État des achats" (§5.6). */
