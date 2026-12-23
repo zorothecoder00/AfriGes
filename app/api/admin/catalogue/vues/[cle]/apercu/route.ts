@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/authAdmin";
 import { grillePrixEffective } from "@/lib/tarification";
-import { promotionApplicable } from "@/lib/promotionsServer";
+import { resolveurPromotions } from "@/lib/promotionsServer";
 import { libelleRemise } from "@/lib/promotions";
 import type { ProduitSource } from "@/lib/vuesCatalogue";
 import { vueEffective } from "@/lib/vuesCatalogueServer";
@@ -38,9 +38,11 @@ export async function GET(_req: Request, { params }: Ctx) {
     },
   });
 
+  const promotionPour = await resolveurPromotions();
+
   const sources = await Promise.all(produits.map(async (p) => {
     const grille = await grillePrixEffective(p.id, {});
-    const promo = await promotionApplicable(
+    const promo = promotionPour(
       { id: p.id, categorieId: p.categorieId, familleId: p.familleId, marqueId: p.marqueId },
       {},
     );

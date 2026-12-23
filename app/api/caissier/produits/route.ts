@@ -5,7 +5,7 @@ import { getCaissierSession, getCaissierPdvId } from "@/lib/authCaissier";
 import { resoudrePrixBatch } from "@/lib/tarificationBatch";
 import { projeterProduit, type ProduitSource } from "@/lib/vuesCatalogue";
 import { vueEffective } from "@/lib/vuesCatalogueServer";
-import { promotionApplicable } from "@/lib/promotionsServer";
+import { resolveurPromotions } from "@/lib/promotionsServer";
 import { libelleRemise } from "@/lib/promotions";
 
 /**
@@ -70,10 +70,13 @@ export async function GET(req: Request) {
     });
 
     // Prix DETAIL + CREDIT résolus par agence (§8) pour l'affichage vente comptant / pro-forma.
-    const prixMap = await resoudrePrixBatch(produits.map(p => p.id), ["DETAIL", "CREDIT"], { pointDeVenteId: pdvId });
-    const vue = await vueEffective("CAISSIER");
+    const [prixMap, vue, promotionPour] = await Promise.all([
+      resoudrePrixBatch(produits.map(p => p.id), ["DETAIL", "CREDIT"], { pointDeVenteId: pdvId }),
+      vueEffective("CAISSIER"),
+      resolveurPromotions(),
+    ]);
 
-    const data = await Promise.all(produits.map(async (p) => {
+    const data = produits.map((p) => {
       const pu          = Number(p.prixUnitaire);
       const prixDetail  = prixMap.get(p.id)?.DETAIL ?? pu;
       // Compat : champs attendus par le picker partagé (FactureModal).
@@ -81,7 +84,7 @@ export async function GET(req: Request) {
       if (!vue) return compat;
 
       const stock = p.stocks.reduce((s, x) => s + x.quantite, 0);
-      const promo = await promotionApplicable(
+      const promo = promotionPour(
         { id: p.id, categorieId: p.categorieId, familleId: p.familleId, marqueId: p.marqueId },
         { pointDeVenteId: pdvId },
       );
@@ -98,7 +101,7 @@ export async function GET(req: Request) {
       };
       const projected = projeterProduit(vue.champsVisibles, vue.modeStock, source);
       return { ...compat, ...projected };
-    }));
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

@@ -5,7 +5,7 @@ import { getMagasinierSession } from "@/lib/authMagasinier";
 import { resoudrePrixBatch } from "@/lib/tarificationBatch";
 import { projeterProduit, type ProduitSource } from "@/lib/vuesCatalogue";
 import { vueEffective } from "@/lib/vuesCatalogueServer";
-import { promotionApplicable } from "@/lib/promotionsServer";
+import { resolveurPromotions } from "@/lib/promotionsServer";
 import { libelleRemise } from "@/lib/promotions";
 
 /**
@@ -41,15 +41,18 @@ export async function GET(req: NextRequest) {
       take: limit,
     });
 
-    const prixMap = await resoudrePrixBatch(produits.map(p => p.id), ["DETAIL", "CREDIT"], {});
-    const vue = await vueEffective("COMMERCIAL_TERRAIN");
+    const [prixMap, vue, promotionPour] = await Promise.all([
+      resoudrePrixBatch(produits.map(p => p.id), ["DETAIL", "CREDIT"], {}),
+      vueEffective("COMMERCIAL_TERRAIN"),
+      resolveurPromotions(),
+    ]);
 
-    const data = await Promise.all(produits.map(async (p) => {
+    const data = produits.map((p) => {
       const prixDetail = prixMap.get(p.id)?.DETAIL ?? Number(p.prixUnitaire);
       const compat = { id: p.id, nom: p.nom, reference: p.reference, prixUnitaire: Number(p.prixUnitaire), unite: p.unite };
       if (!vue) return compat;
 
-      const promo = await promotionApplicable(
+      const promo = promotionPour(
         { id: p.id, categorieId: p.categorieId, familleId: p.familleId, marqueId: p.marqueId },
         {},
       );
@@ -62,7 +65,7 @@ export async function GET(req: NextRequest) {
       const projected = projeterProduit(vue.champsVisibles, vue.modeStock, source);
       delete projected.stock; // pas de contexte PDV ici (recherche hors stock)
       return { ...compat, ...projected };
-    }));
+    });
 
     return NextResponse.json({ data });
   } catch (error) {

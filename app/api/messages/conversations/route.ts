@@ -31,33 +31,36 @@ export async function GET() {
     },
   });
 
-  const photos = await urlsPhotos(
-    conversations.map((c) => (c.utilisateurAId === userId ? c.utilisateurBId : c.utilisateurAId)),
-  );
+  // Photos et non-lus de toutes les conversations en une requête chacun
+  // (liste rafraîchie toutes les 15 s : pas de comptage par conversation).
+  const [photos, compteurs] = await Promise.all([
+    urlsPhotos(conversations.map((c) => (c.utilisateurAId === userId ? c.utilisateurBId : c.utilisateurAId))),
+    prisma.messageChat.groupBy({
+      by: ["conversationId"],
+      where: { conversationId: { in: conversations.map((c) => c.id) }, expediteurId: { not: userId }, lu: false },
+      _count: { _all: true },
+    }),
+  ]);
+  const nonLusPar = new Map(compteurs.map((g) => [g.conversationId, g._count._all]));
 
-  const data = await Promise.all(
-    conversations.map(async (c) => {
-      const autre = c.utilisateurAId === userId ? c.utilisateurB : c.utilisateurA;
-      const nonLus = await prisma.messageChat.count({
-        where: { conversationId: c.id, expediteurId: { not: userId }, lu: false },
-      });
-      return {
-        id: c.id,
-        autreParticipant: {
-          id: autre.id, nom: autre.nom, prenom: autre.prenom, email: autre.email, photo: photos.get(autre.id) ?? null,
-          role: autre.role, gestionnaireRole: autre.gestionnaire?.actif ? autre.gestionnaire.role : null,
-        },
-        dernierMessage: c.messages[0]
-          ? {
-              contenu: c.messages[0].contenu, createdAt: c.messages[0].createdAt, expediteurId: c.messages[0].expediteurId,
-              pieceJointeNom: c.messages[0].pieceJointeNom, supprime: c.messages[0].supprime,
-            }
-          : null,
-        dernierMessageAt: c.dernierMessageAt,
-        nonLus,
-      };
-    })
-  );
+  const data = conversations.map((c) => {
+    const autre = c.utilisateurAId === userId ? c.utilisateurB : c.utilisateurA;
+    return {
+      id: c.id,
+      autreParticipant: {
+        id: autre.id, nom: autre.nom, prenom: autre.prenom, email: autre.email, photo: photos.get(autre.id) ?? null,
+        role: autre.role, gestionnaireRole: autre.gestionnaire?.actif ? autre.gestionnaire.role : null,
+      },
+      dernierMessage: c.messages[0]
+        ? {
+            contenu: c.messages[0].contenu, createdAt: c.messages[0].createdAt, expediteurId: c.messages[0].expediteurId,
+            pieceJointeNom: c.messages[0].pieceJointeNom, supprime: c.messages[0].supprime,
+          }
+        : null,
+      dernierMessageAt: c.dernierMessageAt,
+      nonLus: nonLusPar.get(c.id) ?? 0,
+    };
+  });
 
   return NextResponse.json({ data });
 }

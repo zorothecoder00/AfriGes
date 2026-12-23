@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { grillePrixEffective } from "@/lib/tarification";
-import { promotionApplicable } from "@/lib/promotionsServer";
+import { resolveurPromotions } from "@/lib/promotionsServer";
 import { libelleRemise } from "@/lib/promotions";
 import { projeterProduit, type ProduitSource } from "@/lib/vuesCatalogue";
 import { vueEffective } from "@/lib/vuesCatalogueServer";
@@ -76,9 +76,11 @@ export async function projeterCatalogue(opts: OptionsProjectionCatalogue): Promi
 
   const geo = { pointDeVenteId: opts.pointDeVenteId ?? null };
 
+  const promotionPour = await resolveurPromotions();
+
   const data = await Promise.all(produits.map(async (p) => {
     const grille = await grillePrixEffective(p.id, geo);
-    const promo  = await promotionApplicable(
+    const promo  = promotionPour(
       { id: p.id, categorieId: p.categorieId, familleId: p.familleId, marqueId: p.marqueId },
       geo,
     );

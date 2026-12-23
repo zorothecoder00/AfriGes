@@ -13,7 +13,7 @@ import { substitutsDisponibles } from "@/lib/substitutsServer";
 import { resoudrePrixBatch } from "@/lib/tarificationBatch";
 import { projeterProduit, type ProduitSource } from "@/lib/vuesCatalogue";
 import { vueEffective } from "@/lib/vuesCatalogueServer";
-import { promotionApplicable } from "@/lib/promotionsServer";
+import { resolveurPromotions } from "@/lib/promotionsServer";
 import { libelleRemise } from "@/lib/promotions";
 
 /**
@@ -104,13 +104,16 @@ export async function GET(req: NextRequest) {
     );
     // Champs additionnels gouvernés par la vue COMMERCIAL_TERRAIN (Catalogue §21.F/§22) —
     // photo/prixCrédit/promo/codeBarre/qrCode, filtrés selon ce que l'admin autorise.
-    const vueTerrain = await vueEffective("COMMERCIAL_TERRAIN");
-    const produitsDispo = await Promise.all(produitsDispoBrut.map(async (s) => {
+    const [vueTerrain, promotionPour] = await Promise.all([
+      vueEffective("COMMERCIAL_TERRAIN"),
+      resolveurPromotions(),
+    ]);
+    const produitsDispo = produitsDispoBrut.map((s) => {
       const prixDetail = prixMapV.get(s.produit.id)?.DETAIL ?? Number(s.produit.prixUnitaire);
       const compat = { ...s.produit, prixDetail };
       if (!vueTerrain) return { ...s, produit: compat };
 
-      const promo = await promotionApplicable(
+      const promo = promotionPour(
         { id: s.produit.id, categorieId: s.produit.categorieId, familleId: s.produit.familleId, marqueId: s.produit.marqueId },
         { pointDeVenteId: pdvIdVentes },
       );
@@ -123,7 +126,7 @@ export async function GET(req: NextRequest) {
       const projected = projeterProduit(vueTerrain.champsVisibles, vueTerrain.modeStock, source);
       delete projected.stock; // `quantite` (dispo réservable) porte déjà cette info sur la ligne
       return { ...s, produit: { ...compat, ...projected } };
-    }));
+    });
 
     // Portefeuille de l'agent (affectation dédiée ∪ agent legacy) — PAS tous les clients du PDV.
     const clients = affectation
