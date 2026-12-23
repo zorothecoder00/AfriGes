@@ -26,6 +26,72 @@ async function cashEncaisseEntre(start: Date, end: Date): Promise<number> {
   return Number(versements._sum.montant ?? 0) + Number(remboursements._sum.montant ?? 0) + Math.max(0, ventesNet);
 }
 
+/** Classement des agents terrain (top 5 des encaissements depuis `since30`). */
+async function classementAgents(since30: Date) {
+  // Sources au niveau enregistrement (chacune porte l'id de l'agent) :
+  //   versements packs (encaisseParId) + remboursements crédits (enregistreParId)
+  //   + ventes directes (vendeurId).
+  // NB : le modèle CollecteJournaliere n'est PLUS utilisé ici — son montantCollecte
+  // ne fait que ré-agréger ces mêmes versements/remboursements (double comptage).
+
+  const agentTerrainRecords = await prisma.gestionnaire.findMany({
+    where: { role: "AGENT_TERRAIN", actif: true },
+    select: { memberId: true },
+  });
+  const agentTerrainIds = agentTerrainRecords.map((g) => g.memberId);
+
+  const [versementsParAgent, remboursementsParAgent, ventesParAgent] =
+    agentTerrainIds.length > 0
+      ? await Promise.all([
+          prisma.versementPack.groupBy({
+            by: ["encaisseParId"],
+            where: { encaisseParId: { in: agentTerrainIds }, datePaiement: { gte: since30 }, statut: "PAYE" },
+            _sum: { montant: true },
+          }),
+          prisma.remboursementCredit.groupBy({
+            by: ["enregistreParId"],
+            where: { enregistreParId: { in: agentTerrainIds }, dateRemboursement: { gte: since30 } },
+            _sum: { montant: true },
+          }),
+          prisma.venteDirecte.groupBy({
+            by: ["vendeurId"],
+            where: { vendeurId: { in: agentTerrainIds }, createdAt: { gte: since30 }, statut: { notIn: [...VENTE_EXCLUES] } },
+            _sum: { montantTotal: true },
+          }),
+        ])
+      : [[], [], []];
+
+  const totauxParAgent = new Map<number, number>();
+  for (const v of versementsParAgent) {
+    if (v.encaisseParId === null) continue;
+    totauxParAgent.set(v.encaisseParId, (totauxParAgent.get(v.encaisseParId) ?? 0) + Number(v._sum.montant ?? 0));
+  }
+  for (const r of remboursementsParAgent) {
+    if (r.enregistreParId === null) continue;
+    totauxParAgent.set(r.enregistreParId, (totauxParAgent.get(r.enregistreParId) ?? 0) + Number(r._sum.montant ?? 0));
+  }
+  for (const v of ventesParAgent) {
+    if (v.vendeurId === null) continue;
+    totauxParAgent.set(v.vendeurId, (totauxParAgent.get(v.vendeurId) ?? 0) + Number(v._sum.montantTotal ?? 0));
+  }
+
+  const top5 = [...totauxParAgent.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const top5Ids = top5.map(([id]) => id);
+  const agentUsers = top5Ids.length > 0
+    ? await prisma.user.findMany({ where: { id: { in: top5Ids } }, select: { id: true, nom: true, prenom: true } })
+    : [];
+  const userMap = Object.fromEntries(agentUsers.map((u) => [u.id, u]));
+
+  return top5.map(([agentId, montantCollecte], idx) => ({
+    rank: idx + 1,
+    agentId,
+    nom: userMap[agentId]
+      ? `${userMap[agentId].prenom ?? ""} ${userMap[agentId].nom ?? ""}`.trim()
+      : `Agent #${agentId}`,
+    montantCollecte,
+  }));
+}
+
 export async function getDashboardDecisionnel() {
   const now = new Date();
 
@@ -57,6 +123,7 @@ export async function getDashboardDecisionnel() {
     cashAttenduAgg,
     encoursRIAAgg,
     montantCollecteHier,
+    agentsPerformants,
   ] = await Promise.all([
     // Clients avec au moins un crédit actif (solde > 0)
     prisma.client.count({
@@ -140,6 +207,8 @@ export async function getDashboardDecisionnel() {
 
     // Collecté hier : même composition que le cash du jour (packs + crédits + ventes)
     cashEncaisseEntre(hierStart, hierEnd),
+
+    classementAgents(since30),
   ]);
 
   const ventesCashJour =
@@ -156,70 +225,6 @@ export async function getDashboardDecisionnel() {
   const tauxRemboursement = totalMontant > 0
     ? Math.round((totalRembourse / totalMontant) * 100)
     : 0;
-
-  // ── Classement des agents (30 derniers jours) ────────────────────────────
-  // Sources au niveau enregistrement (chacune porte l'id de l'agent) :
-  //   versements packs (encaisseParId) + remboursements crédits (enregistreParId)
-  //   + ventes directes (vendeurId).
-  // NB : le modèle CollecteJournaliere n'est PLUS utilisé ici — son montantCollecte
-  // ne fait que ré-agréger ces mêmes versements/remboursements (double comptage).
-
-  const agentTerrainRecords = await prisma.gestionnaire.findMany({
-    where: { role: "AGENT_TERRAIN", actif: true },
-    select: { memberId: true },
-  });
-  const agentTerrainIds = agentTerrainRecords.map((g) => g.memberId);
-
-  const [versementsParAgent, remboursementsParAgent, ventesParAgent] =
-    agentTerrainIds.length > 0
-      ? await Promise.all([
-          prisma.versementPack.groupBy({
-            by: ["encaisseParId"],
-            where: { encaisseParId: { in: agentTerrainIds }, datePaiement: { gte: since30 }, statut: "PAYE" },
-            _sum: { montant: true },
-          }),
-          prisma.remboursementCredit.groupBy({
-            by: ["enregistreParId"],
-            where: { enregistreParId: { in: agentTerrainIds }, dateRemboursement: { gte: since30 } },
-            _sum: { montant: true },
-          }),
-          prisma.venteDirecte.groupBy({
-            by: ["vendeurId"],
-            where: { vendeurId: { in: agentTerrainIds }, createdAt: { gte: since30 }, statut: { notIn: [...VENTE_EXCLUES] } },
-            _sum: { montantTotal: true },
-          }),
-        ])
-      : [[], [], []];
-
-  const totauxParAgent = new Map<number, number>();
-  for (const v of versementsParAgent) {
-    if (v.encaisseParId === null) continue;
-    totauxParAgent.set(v.encaisseParId, (totauxParAgent.get(v.encaisseParId) ?? 0) + Number(v._sum.montant ?? 0));
-  }
-  for (const r of remboursementsParAgent) {
-    if (r.enregistreParId === null) continue;
-    totauxParAgent.set(r.enregistreParId, (totauxParAgent.get(r.enregistreParId) ?? 0) + Number(r._sum.montant ?? 0));
-  }
-  for (const v of ventesParAgent) {
-    if (v.vendeurId === null) continue;
-    totauxParAgent.set(v.vendeurId, (totauxParAgent.get(v.vendeurId) ?? 0) + Number(v._sum.montantTotal ?? 0));
-  }
-
-  const top5 = [...totauxParAgent.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const top5Ids = top5.map(([id]) => id);
-  const agentUsers = top5Ids.length > 0
-    ? await prisma.user.findMany({ where: { id: { in: top5Ids } }, select: { id: true, nom: true, prenom: true } })
-    : [];
-  const userMap = Object.fromEntries(agentUsers.map((u) => [u.id, u]));
-
-  const agentsPerformants = top5.map(([agentId, montantCollecte], idx) => ({
-    rank: idx + 1,
-    agentId,
-    nom: userMap[agentId]
-      ? `${userMap[agentId].prenom ?? ""} ${userMap[agentId].nom ?? ""}`.trim()
-      : `Agent #${agentId}`,
-    montantCollecte,
-  }));
 
   const creancesCredit = Number(creancesAgg._sum.soldeRestant ?? 0);
   const encoursRIA = Number(encoursRIAAgg._sum.encours ?? 0);
@@ -269,12 +274,17 @@ export async function getDashboardAdmin(period: number = 30) {
   const prevSince = new Date(now);
   prevSince.setDate(prevSince.getDate() - period * 2);
 
+  // Toutes les lectures sont indépendantes : un seul aller-retour groupé.
   // ── 1. Compteurs principaux ──────────────────────────────────────────────
 
-  const [clientsActifs, souscriptionsActives, packsTotal, souscParPack, creditsEnCoursAgg] = await Promise.all([
+  const [
+    clientsActifs, packs, souscParPack, creditsEnCoursAgg,
+    remboursements, ventes, versementsPacks,
+    souscParStatut,
+    nouvMembresCurr, nouvMembresPrec, souscCurr, souscPrec,
+  ] = await Promise.all([
     prisma.client.count({ where: { etat: MemberStatus.ACTIF } }),
-    prisma.souscriptionPack.count({ where: { statut: "ACTIF" } }),
-    prisma.pack.count(),
+    prisma.pack.findMany({ select: { id: true, type: true } }),
     // Souscriptions actives ventilées par type de pack (Familial, Alimentaire…)
     prisma.souscriptionPack.groupBy({ by: ["packId"], where: { statut: "ACTIF" }, _count: { _all: true } }),
     // Crédits en cours (actifs + en retard) : nombre, montant total octroyé et reste dû
@@ -283,12 +293,32 @@ export async function getDashboardAdmin(period: number = 30) {
       _count: { _all: true },
       _sum: { montantTotal: true, soldeRestant: true },
     }),
+
+    // Séries & encaissements (période courante + précédente)
+    prisma.remboursementCredit.findMany({
+      where: { dateRemboursement: { gte: prevSince } },
+      select: { dateRemboursement: true, montant: true, statut: true },
+    }),
+    prisma.venteDirecte.findMany({
+      where: { createdAt: { gte: prevSince }, statut: { notIn: [...VENTE_EXCLUES] } },
+      select: { createdAt: true, montantTotal: true, montantPaye: true, monnaieRendue: true },
+    }),
+    prisma.versementPack.findMany({
+      where: { datePaiement: { gte: prevSince } },
+      select: { datePaiement: true, montant: true, statut: true },
+    }),
+
+    // Répartition des souscriptions par statut
+    prisma.souscriptionPack.groupBy({ by: ["statut"], _count: { _all: true } }),
+
+    // Comparaisons période actuelle vs précédente
+    prisma.client.count({ where: { createdAt: { gte: since } } }),
+    prisma.client.count({ where: { createdAt: { gte: prevSince, lt: since } } }),
+    prisma.souscriptionPack.count({ where: { createdAt: { gte: since } } }),
+    prisma.souscriptionPack.count({ where: { createdAt: { gte: prevSince, lt: since } } }),
   ]);
 
-  const packsTypes = souscParPack.length
-    ? await prisma.pack.findMany({ where: { id: { in: souscParPack.map((g) => g.packId) } }, select: { id: true, type: true } })
-    : [];
-  const typeParPack = new Map(packsTypes.map((p) => [p.id, p.type]));
+  const typeParPack = new Map(packs.map((p) => [p.id, p.type]));
   const parType = new Map<string, number>();
   for (const g of souscParPack) {
     const type = typeParPack.get(g.packId);
@@ -302,21 +332,6 @@ export async function getDashboardAdmin(period: number = 30) {
   // ── 2. Séries & encaissements (crédits + ventes + packs) ─────────────────
   // On ne se centre PLUS sur les packs : la courbe met en avant les crédits
   // remboursés et les ventes directes (activité principale).
-
-  const [remboursements, ventes, versementsPacks] = await Promise.all([
-    prisma.remboursementCredit.findMany({
-      where: { dateRemboursement: { gte: prevSince } },
-      select: { dateRemboursement: true, montant: true, statut: true },
-    }),
-    prisma.venteDirecte.findMany({
-      where: { createdAt: { gte: prevSince }, statut: { notIn: [...VENTE_EXCLUES] } },
-      select: { createdAt: true, montantTotal: true, montantPaye: true, monnaieRendue: true },
-    }),
-    prisma.versementPack.findMany({
-      where: { datePaiement: { gte: prevSince } },
-      select: { datePaiement: true, montant: true, statut: true },
-    }),
-  ]);
 
   // Maps journalières (période courante) — série 1 = crédits, série 2 = ventes.
   const rembMap: Record<string, number> = {};
@@ -365,27 +380,15 @@ export async function getDashboardAdmin(period: number = 30) {
 
   // ── 3. Répartition des souscriptions par statut ──────────────────────────
 
-  const [souscActives, souscCompletes, souscAnnulees] = await Promise.all([
-    prisma.souscriptionPack.count({ where: { statut: "ACTIF" } }),
-    prisma.souscriptionPack.count({ where: { statut: "COMPLETE" } }),
-    prisma.souscriptionPack.count({ where: { statut: "ANNULE" } }),
-  ]);
+  const nbStatut = new Map(souscParStatut.map((g) => [g.statut, g._count._all]));
+  const souscriptionsActives = nbStatut.get("ACTIF") ?? 0;
 
-  // ── 4. Comparaisons période actuelle vs précédente ───────────────────────
-
-  const [nouvMembresCurr, nouvMembresPrec, souscCurr, souscPrec] = await Promise.all([
-    prisma.client.count({ where: { createdAt: { gte: since } } }),
-    prisma.client.count({ where: { createdAt: { gte: prevSince, lt: since } } }),
-    prisma.souscriptionPack.count({ where: { createdAt: { gte: since } } }),
-    prisma.souscriptionPack.count({ where: { createdAt: { gte: prevSince, lt: since } } }),
-  ]);
-
-  // ── 5. Retour ────────────────────────────────────────────────────────────
+  // ── 4. Retour ────────────────────────────────────────────────────────────
 
   return {
     clientsActifs,
     souscriptionsActives,
-    packsTotal,
+    packsTotal: packs.length,
     souscriptionsActivesParType,
     creditsEnCours: {
       nombre:        creditsEnCoursAgg._count._all,
@@ -399,9 +402,9 @@ export async function getDashboardAdmin(period: number = 30) {
     evolutionVersements,   // série 1 : crédits remboursés / jour
     evolutionSouscriptions, // série 2 : ventes directes / jour
     repartitionSouscriptions: {
-      actives:   souscActives,
-      completes: souscCompletes,
-      annulees:  souscAnnulees,
+      actives:   souscriptionsActives,
+      completes: nbStatut.get("COMPLETE") ?? 0,
+      annulees:  nbStatut.get("ANNULE") ?? 0,
     },
     comparaisons: {
       clients:    { pct: pctChange(nouvMembresCurr, nouvMembresPrec), positif: isPositiveChange(nouvMembresCurr, nouvMembresPrec) },

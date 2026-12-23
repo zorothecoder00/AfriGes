@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useState, useCallback, useRef, Fragment } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
+import { pollingVisible } from "@/lib/pollingVisible";
 import { generateUploadButton } from "@uploadthing/react";
 import {
   ArrowLeft, Search, X, Send, MessageSquarePlus, Loader2, MessageSquare,
@@ -366,8 +367,7 @@ export default function MessagerieApp({ initialConversationId }: { initialConver
   // Liste des conversations : chargement + rafraîchissement périodique
   useEffect(() => {
     loadConversations();
-    const id = setInterval(() => loadConversations(true), 15_000);
-    return () => clearInterval(id);
+    return pollingVisible(() => loadConversations(true), 15_000);
   }, [loadConversations]);
 
   // Fil actif : chargement (derniers messages, ou directement sur un résultat de recherche)
@@ -385,8 +385,7 @@ export default function MessagerieApp({ initialConversationId }: { initialConver
     focusEnAttenteRef.current = null;
     if (focus) chargerAutour(activeId, focus);
     else chargerDerniers(activeId);
-    const id = setInterval(() => rafraichir(activeId), 5_000);
-    return () => clearInterval(id);
+    return pollingVisible(() => rafraichir(activeId), 5_000);
   }, [activeId, chargerDerniers, chargerAutour, rafraichir, majPagination]);
 
   // Position de défilement après chaque mise à jour du fil (avant affichage, pas de saut visible)

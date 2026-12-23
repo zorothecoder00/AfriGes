@@ -16,7 +16,6 @@ export async function GET() {
     const [
       versementsAujourdhui,
       souscriptionsAujourdhui,
-      ventesAujourdhui,
       mouvementsAujourdhui,
       modules,
       stockAlerts,
@@ -31,21 +30,25 @@ export async function GET() {
       // Activité du jour
       prisma.versementPack.count({ where: { createdAt: todayRange } }),
       prisma.souscriptionPack.count({ where: { createdAt: todayRange } }),
-      prisma.venteDirecte.count({ where: { createdAt: todayRange } }),
       prisma.mouvementStock.count({ where: { dateMouvement: todayRange } }),
 
       // Modules
       prisma.systemModule.findMany({ orderBy: { nom: "asc" } }),
 
-      // Stock en alerte (quantite <= seuil, ruptures à 0 INCLUSES).
-      // Pas de filtre `quantite > 0` : sinon les ruptures totales — les plus
-      // critiques — seraient exclues de l'alerte.
-      prisma.stockSite.findMany({
-        include: {
-          produit: { select: { nom: true, alerteStock: true } },
-          pointDeVente: { select: { nom: true } },
-        },
-      }),
+      // Stock en alerte, filtré par PostgreSQL (cette route est appelée toutes
+      // les 30 s : ne pas charger tout le stock). Une rupture totale est toujours
+      // alertée, même sans seuil défini ; sinon quantite <= seuil du produit.
+      // 3 exemples suffisent à l'affichage, les totaux portent sur toutes les lignes.
+      prisma.$queryRaw<{ produitNom: string; pdvNom: string; total: number; ruptures: number }[]>`
+        SELECT p."nom" AS "produitNom", pdv."nom" AS "pdvNom",
+               (COUNT(*) OVER ())::int AS "total",
+               (COUNT(*) FILTER (WHERE s."quantite" <= 0) OVER ())::int AS "ruptures"
+        FROM "StockSite" s
+        JOIN "Produit" p ON p."id" = s."produitId"
+        JOIN "PointDeVente" pdv ON pdv."id" = s."pointDeVenteId"
+        WHERE s."quantite" <= 0 OR s."quantite" <= p."alerteStock"
+        ORDER BY s."id"
+        LIMIT 3`,
 
       // Sessions caisse ouvertes
       prisma.sessionCaisse.count({ where: { statut: "OUVERTE" } }),
@@ -60,9 +63,10 @@ export async function GET() {
         _sum: { montant: true },
       }),
 
-      // Montant ventes du jour (total commercial)
+      // Ventes du jour : nombre et montant (total commercial)
       prisma.venteDirecte.aggregate({
         where: { createdAt: todayRange },
+        _count: { _all: true },
         _sum: { montantTotal: true },
       }),
 
@@ -90,28 +94,24 @@ export async function GET() {
       Number(remboursementsMontant._sum.montant ?? 0) +
       Math.max(0, Number(ventesCashAgg._sum.montantPaye ?? 0) - Number(ventesCashAgg._sum.monnaieRendue ?? 0));
 
-    // Filtrer les stocks vraiment en alerte en JS :
-    //  - rupture totale (quantite <= 0) : toujours alertée, même sans seuil défini ;
-    //  - stock faible : quantite <= seuil d'alerte du produit.
-    const alertesStock = stockAlerts.filter(
-      (s) => s.quantite <= 0 || (s.produit.alerteStock !== null && s.quantite <= s.produit.alerteStock)
-    );
-    const ruptures = alertesStock.filter((s) => s.quantite <= 0);
+    const ventesAujourdhui = ventesMontant._count._all;
+    const nbAlertesStock = stockAlerts[0]?.total ?? 0;
+    const nbRuptures = stockAlerts[0]?.ruptures ?? 0;
 
     const modulesActifs   = modules.filter((m) => m.actif).length;
     const modulesInactifs = modules.filter((m) => !m.actif).length;
 
     // Alertes opérationnelles
     const alertes = [];
-    if (alertesStock.length > 0) {
+    if (nbAlertesStock > 0) {
       alertes.push({
         type: "stock",
-        niveau: ruptures.length > 0 || alertesStock.length > 5 ? "critique" : "warning",
+        niveau: nbRuptures > 0 || nbAlertesStock > 5 ? "critique" : "warning",
         alertKey: "alert_low_stock",
-        count: alertesStock.length,
+        count: nbAlertesStock,
         detail: [
-          ruptures.length > 0 ? `${ruptures.length} rupture(s)` : null,
-          alertesStock.slice(0, 3).map((s) => `${s.produit.nom} (${s.pointDeVente.nom})`).join(", "),
+          nbRuptures > 0 ? `${nbRuptures} rupture(s)` : null,
+          stockAlerts.map((s) => `${s.produitNom} (${s.pdvNom})`).join(", "),
         ].filter(Boolean).join(" · "),
       });
     }
@@ -158,7 +158,7 @@ export async function GET() {
             versementsMontant: encaisseJour,
           },
           stock: {
-            alertes: alertesStock.length,
+            alertes: nbAlertesStock,
           },
           ventes: {
             count: ventesAujourdhui,

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useViewAs } from '@/contexts/ViewAsContext';
+import { pollingVisible } from '@/lib/pollingVisible';
 
 interface Props {
   href: string;
@@ -29,10 +30,10 @@ export default function NotificationBell({ href }: Props) {
     };
 
     fetchCount();
-    const interval = setInterval(fetchCount, 30_000);
+    const arreter = pollingVisible(fetchCount, 30_000);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      arreter();
     };
   }, [viewAs?.userId]);
 

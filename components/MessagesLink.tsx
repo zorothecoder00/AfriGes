@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
+import { pollingVisible } from "@/lib/pollingVisible";
 
 /**
  * Lien "Messages" avec badge de messages non lus pour les dashboards gestionnaires.
@@ -25,8 +26,7 @@ export default function MessagesLink() {
     };
 
     fetchCount();
-    const interval = setInterval(fetchCount, 60_000);
-    return () => clearInterval(interval);
+    return pollingVisible(fetchCount, 60_000);
   }, []);
 
   return (

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import { useViewAs } from "@/contexts/ViewAsContext";
+import { pollingVisible } from "@/lib/pollingVisible";
 
 interface UseApiResult<T> {
   data: T | null;
@@ -175,11 +176,10 @@ export function useApi<T>(
     };
   }, [effectiveUrl, fetchData]);
 
-  // Auto-refresh par polling si refreshInterval est fourni
+  // Auto-refresh par polling si refreshInterval est fourni (suspendu onglet masqué)
   useEffect(() => {
     if (!refreshInterval || refreshInterval <= 0) return;
-    const id = setInterval(() => fetchData(), refreshInterval);
-    return () => clearInterval(id);
+    return pollingVisible(() => { void fetchData(); }, refreshInterval);
   }, [fetchData, refreshInterval]);
 
   const refetch = useCallback(() => { fetchData(true); }, [fetchData]);
