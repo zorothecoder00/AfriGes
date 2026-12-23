@@ -116,6 +116,24 @@ export async function resolveurGrillesPrix(
   };
 }
 
+/**
+ * Réaligne `Produit.prixUnitaire` (prix de base) sur la ligne DÉTAIL globale en
+ * vigueur, après le retrait ou la (dés)activation d'une ligne. Sans ligne en
+ * vigueur, le prix de base est laissé tel quel.
+ */
+export async function synchroniserPrixBase(tx: TxClient, produitId: number, now: Date = new Date()): Promise<void> {
+  const lignes = await tx.prixProduit.findMany({
+    where: {
+      produitId, type: "DETAIL", portee: "GLOBAL", actif: true,
+      OR: [{ dateDebut: null }, { dateDebut: { lte: now } }],
+      AND: [{ OR: [{ dateFin: null }, { dateFin: { gte: now } }] }],
+    },
+    select: { montant: true, portee: true, auto: true },
+  });
+  const appliquee = lignes.sort((a, b) => rangPrix(b) - rangPrix(a))[0];
+  if (appliquee) await tx.produit.update({ where: { id: produitId }, data: { prixUnitaire: appliquee.montant } });
+}
+
 // ─── Moteur de prix automatique (Enterprise #6) ──────────────────────────────
 
 export async function chargerParametragePrixAuto() {

@@ -11,6 +11,8 @@ import { resoudrePrixBatch } from "@/lib/tarificationBatch";
 import { tariferLigne } from "@/lib/venteTarification";
 import { prixRevendeur, resolveurPrixRevendeur } from "@/lib/revendeur";
 import { POST as recalculer } from "@/app/api/admin/catalogue/produits/[id]/prix-auto/route";
+import { POST as ajouterPrix } from "@/app/api/admin/catalogue/produits/[id]/prix/route";
+import { DELETE as supprimerPrix, PATCH as modifierPrix } from "@/app/api/admin/catalogue/produits/[id]/prix/[prixId]/route";
 import { PATCH as validerDemande } from "@/app/api/admin/catalogue/demandes-prix/[demandeId]/route";
 
 const TAG = `manuel${Date.now()}`;
@@ -45,6 +47,15 @@ const prixBase = async (id: number) => Number((await prisma.produit.findUniqueOr
 const appliquerAuto = async (id: number) => (await recalculer(
   new Request("http://localhost/x?apply=1", { method: "POST", body: "{}" }), { params: Promise.resolve({ id: String(id) }) },
 )).json();
+
+const ajouter = (id: number, montant: number) => ajouterPrix(
+  new Request("http://localhost/x", { method: "POST", body: JSON.stringify({ type: "DETAIL", montant, portee: "GLOBAL" }) }),
+  { params: Promise.resolve({ id: String(id) }) },
+);
+const ligne = (id: number, auto: boolean) => prisma.prixProduit.findFirstOrThrow({ where: { produitId: id, auto }, orderBy: { id: "asc" } });
+const ctxLigne = (id: number, prixId: number) => ({ params: Promise.resolve({ id: String(id), prixId: String(prixId) }) });
+const modifier = (id: number, prixId: number, body: object) =>
+  modifierPrix(new Request("http://localhost/x", { method: "PATCH", body: JSON.stringify(body) }), ctxLigne(id, prixId));
 
 describe("à portée égale, le prix manuel prime sur l'automatique", () => {
   beforeAll(async () => {
@@ -94,5 +105,54 @@ describe("à portée égale, le prix manuel prime sur l'automatique", () => {
     expect(res.status).toBe(200);
     expect(await partout(id)).toEqual(tous(650));
     expect(await prixBase(id)).toBe(650);
+  });
+
+  it("une demande validée sur un prix automatique survit au recalcul", async () => {
+    const id = await produit([{ montant: 700, auto: true }], 300);
+    const d = await prisma.demandeChangementPrix.create({ data: { produitId: id, champ: "VENTE", nouveauPrix: 650, motif: "test", demandeParId: auth.userId } });
+    await validerDemande(
+      new Request("http://localhost/x", { method: "PATCH", body: JSON.stringify({ action: "APPROUVER", password: "secret-test" }) }),
+      { params: Promise.resolve({ demandeId: String(d.id) }) },
+    );
+    await appliquerAuto(id);
+    expect(await partout(id)).toEqual(tous(650));
+    expect(await prixBase(id)).toBe(650);
+  });
+
+  it("un prix manuel s'ajoute à côté d'un prix automatique, mais pas d'un autre manuel", async () => {
+    const id = await produit([{ montant: 700, auto: true }]);
+    expect((await ajouter(id, 500)).status).toBe(201);
+    expect(await partout(id)).toEqual(tous(500));
+    expect(await prixBase(id)).toBe(500);
+    expect((await ajouter(id, 400)).status).toBe(409);
+  });
+
+  it("retirer le prix manuel rend la main au prix automatique, prix de base compris", async () => {
+    const id = await produit([{ montant: 700, auto: true }]);
+    await ajouter(id, 500);
+    const manuel = await ligne(id, false);
+    expect((await modifier(id, manuel.id, { actif: false })).status).toBe(200);
+    expect([await prixBase(id), ...(await partout(id))]).toEqual([700, ...tous(700)]);
+    expect((await modifier(id, manuel.id, { actif: true })).status).toBe(200);
+    expect([await prixBase(id), ...(await partout(id))]).toEqual([500, ...tous(500)]);
+    expect((await supprimerPrix(new Request("http://localhost/x"), ctxLigne(id, manuel.id))).status).toBe(200);
+    expect([await prixBase(id), ...(await partout(id))]).toEqual([700, ...tous(700)]);
+  });
+
+  it("corriger le montant d'une ligne automatique la rend manuelle", async () => {
+    const id = await produit([{ montant: 700, auto: true }], 300);
+    const auto = await ligne(id, true);
+    await modifier(id, auto.id, { montant: 700 }); // montant inchangé : reste automatique
+    expect((await ligne(id, true)).id).toBe(auto.id);
+    expect((await (await modifier(id, auto.id, { montant: 620 })).json()).data.auto).toBe(false);
+    await appliquerAuto(id);
+    expect([await prixBase(id), ...(await partout(id))]).toEqual([620, ...tous(620)]);
+    // La nouvelle ligne auto ne peut pas devenir un second prix manuel actif.
+    expect((await modifier(id, (await ligne(id, true)).id, { montant: 610 })).status).toBe(409);
+  });
+
+  it("réactiver un ancien prix manuel est refusé si un autre est actif", async () => {
+    const id = await produit([{ montant: 500, auto: false, actif: false }, { montant: 520, auto: false }]);
+    expect((await modifier(id, (await ligne(id, false)).id, { actif: true })).status).toBe(409);
   });
 });

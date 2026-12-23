@@ -273,11 +273,15 @@ export default function TarificationTab({ produitId }: { produitId: number }) {
               {rows.map((r) => {
                 const Icon = PORTEE_ICON[r.portee] ?? Globe;
                 const cible = r.portee === "AGENCE" ? r.pointDeVente?.nom : r.portee === "VILLE" ? r.ville : r.portee === "REGION" ? r.region : null;
+                // Une ligne auto est ignorée tant qu'un prix manuel actif existe pour la même cible.
+                const remplacee = r.auto && r.actif && rows.some((x) => !x.auto && x.actif && x.type === r.type && x.portee === r.portee
+                  && x.pointDeVenteId === r.pointDeVenteId && x.ville === r.ville && x.region === r.region);
                 return (
                   <tr key={r.id} className={r.actif ? "" : "opacity-50"}>
                     <td className="py-2 font-medium text-gray-800">
                       {TYPE_LABEL[r.type] ?? r.type}
                       {r.auto && <span className="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-600 uppercase">Auto</span>}
+                      {remplacee && <span className="ml-1.5 text-[10px] font-normal text-amber-600">remplacé par le prix manuel</span>}
                     </td>
                     <td className="py-2 text-xs text-gray-500"><span className="inline-flex items-center gap-1"><Icon className="w-3 h-3" /> {PORTEE_LABEL[r.portee]}{cible ? ` · ${cible}` : ""}</span></td>
                     <td className="py-2 text-right font-semibold text-gray-900">{formatCurrency(r.montant)}</td>

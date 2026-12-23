@@ -58,12 +58,13 @@ export async function POST(req: Request, { params }: Ctx) {
   if (portee === "VILLE" && !ville) return NextResponse.json({ message: "Ville requise pour une portée Ville" }, { status: 400 });
   if (portee === "REGION" && !region) return NextResponse.json({ message: "Région requise pour une portée Région" }, { status: 400 });
 
-  // Unicité applicative : une seule ligne active pour (produit, type, portée, cible).
+  // Unicité applicative : une seule ligne MANUELLE active pour (produit, type, portée,
+  // cible). Une ligne automatique n'empêche pas la saisie : le manuel prime sur elle.
   const doublon = await prisma.prixProduit.findFirst({
-    where: { produitId, type, portee, pointDeVenteId, ville, region, actif: true },
+    where: { produitId, type, portee, pointDeVenteId, ville, region, actif: true, auto: false },
     select: { id: true },
   });
-  if (doublon) return NextResponse.json({ message: "Une ligne de prix existe déjà pour cette combinaison (type + portée)" }, { status: 409 });
+  if (doublon) return NextResponse.json({ message: "Un prix manuel existe déjà pour cette combinaison (type + portée)" }, { status: 409 });
 
   const userId = Number(session.user.id);
   const created = await prisma.$transaction(async (tx) => {
