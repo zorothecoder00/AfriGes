@@ -95,7 +95,8 @@ de reconstruire le contexte à chaque session. Voir aussi `README.md` (stack/API
 - **AfriFlow (activités récurrentes)** : lit en lecture seule caisse / ventes / stock / crédit d'une
   période et d'un point de vente pour le contrôle de ses activités (`lib/afriflow.ts`,
   `GET /api/integrations/afriflow/donnees` et `/points-de-vente`, clé `AFRIFLOW_ERP_SECRET` = `AFRIGES_API_KEY`
-  d'AfriFlow). Rien n'est écrit dans AfriGes. Le format renvoyé est un contrat : ne pas renommer les `cle`.
+  d'AfriFlow), ainsi que les données figées d'un exercice clôturé (`GET /api/integrations/afriflow/exercices?annee=`,
+  format `PhotoExercice` : ne pas en renommer les champs). Rien n'est écrit dans AfriGes. Le format renvoyé est un contrat : ne pas renommer les `cle`.
 - **Clôture annuelle** : `components/ClotureAnnuelle.tsx` (admin, caissier, comptable) + `/api/comptable/exercices/*`
   (`getClotureExerciceSession`). `cloturerExercice` fige la photo de l'année (`donneesCloture`), pose `masque=true` et ouvre
   l'exercice suivant. Tout nouvel écran qui liste ou cumule des mouvements datés doit appliquer `lib/exerciceMasque.ts`
