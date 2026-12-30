@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles, engagementsVisibles } from "@/lib/exerciceMasque";
 import { getAuditeurInterneSession } from "@/lib/authAuditeurInterne";
 
 export async function GET() {
@@ -12,7 +13,8 @@ export async function GET() {
     const now          = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const sevenDaysAgo = new Date(now.getTime() - 7  * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const borne = await debutDonneesVisibles();
+    const thirtyDaysAgo = bornerDebut(new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000), borne);
 
     const [
       totalAuditLogs,
@@ -73,6 +75,7 @@ export async function GET() {
       // Stats souscriptions par statut
       prisma.souscriptionPack.groupBy({
         by: ["statut"],
+        where: engagementsVisibles(borne, "montantRestant"),
         _count: { id: true },
         _sum:   { montantVerse: true, montantRestant: true },
       }),

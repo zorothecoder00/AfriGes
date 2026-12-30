@@ -6352,6 +6352,12 @@ model ExerciceComptable {
   ecritureClotureId        Int?
   ecritureReportANouveauId Int?
 
+  /// Exercice clôturé masqué des listes et tableaux de bord (lib/exerciceMasque.ts) ;
+  /// posé à la clôture, levé ou remis par un administrateur.
+  masque         Boolean @default(false)
+  /// Photo figée à la clôture (lib/comptabilite/photoExercice.ts).
+  donneesCloture Json?
+
   // Multi-société (CDC §50) : null = société principale. `annee` reste unique
   // globalement (pas encore (societeId, annee)) tant qu'une seule société existe.
   societeId Int?

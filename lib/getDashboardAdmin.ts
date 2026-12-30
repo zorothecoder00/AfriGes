@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { MemberStatus } from "@prisma/client";
 
 // Statuts de vente directe à ne pas compter comme activité réelle.
@@ -94,6 +95,7 @@ async function classementAgents(since30: Date) {
 
 export async function getDashboardDecisionnel() {
   const now = new Date();
+  const borne = await debutDonneesVisibles();
 
   // Bornes "aujourd'hui" — calculées en UTC explicite (indépendant du fuseau
   // d'exécution du serveur), pour matcher exactement les dates de type "date
@@ -105,8 +107,9 @@ export async function getDashboardDecisionnel() {
   const hierEnd    = new Date(todayStart.getTime() - 1);
 
   // Bornes "30 derniers jours" pour classement agents
-  const since30 = new Date(now);
-  since30.setDate(since30.getDate() - 30);
+  const il30j = new Date(now);
+  il30j.setDate(il30j.getDate() - 30);
+  const since30 = bornerDebut(il30j, borne);
 
   // ── 8.1 KPIs créances ───────────────────────────────────────────────────
 
@@ -162,9 +165,16 @@ export async function getDashboardDecisionnel() {
       _sum: { montantPaye: true, monnaieRendue: true },
     }),
 
-    // Taux remboursement global
+    // Taux remboursement global (les crédits soldés lors d'un exercice masqué n'y comptent plus)
     prisma.creditClient.aggregate({
-      where: { statut: { in: ["ACTIF", "EN_RETARD", "SOLDE"] } },
+      where: borne
+        ? {
+            OR: [
+              { statut: { in: ["ACTIF", "EN_RETARD"] } },
+              { statut: "SOLDE", remboursements: { some: { dateRemboursement: { gte: borne } } } },
+            ],
+          }
+        : { statut: { in: ["ACTIF", "EN_RETARD", "SOLDE"] } },
       _sum: { montantTotal: true, montantRembourse: true },
     }),
 
@@ -206,7 +216,7 @@ export async function getDashboardDecisionnel() {
     }),
 
     // Collecté hier : même composition que le cash du jour (packs + crédits + ventes)
-    cashEncaisseEntre(hierStart, hierEnd),
+    cashEncaisseEntre(bornerDebut(hierStart, borne), hierEnd),
 
     classementAgents(since30),
   ]);
@@ -268,11 +278,15 @@ const jour = (d: Date) => d.toISOString().split("T")[0];
 export async function getDashboardAdmin(period: number = 30) {
   const now = new Date();
 
-  const since = new Date(now);
-  since.setDate(since.getDate() - period);
+  const borne = await debutDonneesVisibles();
 
-  const prevSince = new Date(now);
-  prevSince.setDate(prevSince.getDate() - period * 2);
+  const debutPeriode = new Date(now);
+  debutPeriode.setDate(debutPeriode.getDate() - period);
+  const since = bornerDebut(debutPeriode, borne);
+
+  const debutPrecedent = new Date(now);
+  debutPrecedent.setDate(debutPrecedent.getDate() - period * 2);
+  const prevSince = bornerDebut(debutPrecedent, borne);
 
   // Toutes les lectures sont indépendantes : un seul aller-retour groupé.
   // ── 1. Compteurs principaux ──────────────────────────────────────────────
@@ -309,7 +323,11 @@ export async function getDashboardAdmin(period: number = 30) {
     }),
 
     // Répartition des souscriptions par statut
-    prisma.souscriptionPack.groupBy({ by: ["statut"], _count: { _all: true } }),
+    prisma.souscriptionPack.groupBy({
+      by: ["statut"],
+      where: borne ? { OR: [{ statut: "ACTIF" }, { createdAt: { gte: borne } }, { dateCloture: { gte: borne } }] } : {},
+      _count: { _all: true },
+    }),
 
     // Comparaisons période actuelle vs précédente
     prisma.client.count({ where: { createdAt: { gte: since } } }),
@@ -373,6 +391,7 @@ export async function getDashboardAdmin(period: number = 30) {
   for (let i = period; i >= 0; i--) {
     const d = new Date(now);
     d.setDate(d.getDate() - i);
+    if (d < since) continue; // exercice masqué
     const k = jour(d);
     evolutionVersements.push({ date: k, montant: rembMap[k] ?? 0 });
     evolutionSouscriptions.push({ date: k, montant: ventesMap[k] ?? 0 });

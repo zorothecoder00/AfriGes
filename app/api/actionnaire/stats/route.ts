@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles, engagementsVisibles } from "@/lib/exerciceMasque";
 import { getActionnaireSession } from "@/lib/authActionnaire";
 
 /**
@@ -19,7 +20,8 @@ export async function GET() {
     }
 
     const now = new Date();
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const borne = await debutDonneesVisibles();
+    const thirtyDaysAgo = bornerDebut(new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000), borne);
 
     const [packsCount, packsByType, souscriptionsGrouped, versements30j, stockSnapshot] =
       await Promise.all([
@@ -30,6 +32,7 @@ export async function GET() {
 
         prisma.souscriptionPack.groupBy({
           by: ["statut"],
+          where: engagementsVisibles(borne, "montantRestant"),
           _count: { id: true },
           _sum: { montantVerse: true, montantRestant: true },
         }),

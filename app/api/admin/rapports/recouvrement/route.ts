@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { bornerDebut, debutDonneesVisibles, engagementsVisibles } from "@/lib/exerciceMasque";
 import { getAdminSession } from '@/lib/authAdmin';
 
 /**
@@ -15,12 +16,18 @@ export async function GET(req: Request) {
     const dateDebut = searchParams.get('dateDebut');
     const dateFin   = searchParams.get('dateFin');
 
-    const createdAtFilter = (dateDebut || dateFin) ? {
-      createdAt: {
-        ...(dateDebut && { gte: new Date(dateDebut) }),
-        ...(dateFin   && { lte: new Date(new Date(dateFin).setHours(23, 59, 59, 999)) }),
-      },
-    } : {};
+    const borne = await debutDonneesVisibles();
+    const debutVersements = bornerDebut(dateDebut ? new Date(dateDebut) : null, borne);
+
+    const createdAtFilter = {
+      ...((dateDebut || dateFin) && {
+        createdAt: {
+          ...(dateDebut && { gte: new Date(dateDebut) }),
+          ...(dateFin   && { lte: new Date(new Date(dateFin).setHours(23, 59, 59, 999)) }),
+        },
+      }),
+      ...engagementsVisibles(borne, 'montantRestant'),
+    };
 
     const [globalAgg, parTypePack, souscriptionsAvecAgent, souscriptionsAvecPdv, versementsParMois] = await Promise.all([
       // Stats globales
@@ -69,9 +76,9 @@ export async function GET(req: Request) {
       // Évolution mensuelle (versements)
       prisma.versementPack.findMany({
         where: {
-          ...(dateDebut || dateFin ? {
+          ...(debutVersements || dateFin ? {
             createdAt: {
-              ...(dateDebut && { gte: new Date(dateDebut) }),
+              ...(debutVersements && { gte: debutVersements }),
               ...(dateFin   && { lte: new Date(new Date(dateFin).setHours(23, 59, 59, 999)) }),
             },
           } : {}),

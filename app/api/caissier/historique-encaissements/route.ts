@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getCaissierSession, getCaissierPdvId } from "@/lib/authCaissier";
 
 /**
@@ -221,7 +222,7 @@ export async function GET(req: Request) {
       gte = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       lt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     } else {
-      gte = fromStr ? new Date(fromStr) : new Date(2000, 0, 1);
+      gte = bornerDebut(fromStr ? new Date(fromStr) : new Date(2000, 0, 1), await debutDonneesVisibles());
       const to = toStr ? new Date(toStr) : now;
       lt = new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1);
     }

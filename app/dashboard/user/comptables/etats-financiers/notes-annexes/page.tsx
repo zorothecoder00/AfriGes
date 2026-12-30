@@ -34,7 +34,7 @@ const TYPE_ENGAGEMENT_LABELS: Record<string, string> = {
 
 export default function NotesAnnexesPage() {
   const [annee, setAnnee] = useState(() => String(new Date().getFullYear()));
-  const { data, loading } = useApi<EtatsFinanciersReelsResponse>(`/api/comptable/etats-financiers-reels?annee=${annee}`);
+  const { data, loading, error } = useApi<EtatsFinanciersReelsResponse>(`/api/comptable/etats-financiers-reels?annee=${annee}`);
   const notes = data?.data.notesAnnexes;
 
   return (
@@ -55,6 +55,8 @@ export default function NotesAnnexesPage() {
 
       {loading ? (
         <div className="flex items-center justify-center p-12"><div className="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" /></div>
+      ) : error ? (
+        <p className="p-6 bg-white rounded-2xl border border-slate-200 text-sm text-slate-600">{error}</p>
       ) : notes && (
         <div className="space-y-5">
           {/* Synthèse rapide */}

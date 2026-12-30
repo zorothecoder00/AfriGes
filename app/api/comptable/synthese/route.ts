@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getComptableSession, getComptablePdvId } from "@/lib/authComptable";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -26,8 +27,9 @@ export async function GET(req: NextRequest) {
     const period = [7, 30, 90, 365].includes(periodParam) ? periodParam : 30;
 
     const now = new Date();
-    const since = new Date(now);
-    since.setDate(since.getDate() - period);
+    const debutPeriode = new Date(now);
+    debutPeriode.setDate(debutPeriode.getDate() - period);
+    const since = bornerDebut(debutPeriode, await debutDonneesVisibles());
 
     // ── Récupérer le PDV du comptable ─────────────────────────────────────────
     const pdvId = await getComptablePdvId(session, viewAs?.userId);
@@ -259,6 +261,7 @@ export async function GET(req: NextRequest) {
     for (let i = period; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
+      if (d < since) continue; // exercice masqué
       const k = d.toISOString().split("T")[0];
       evolution.push({ date: k, encaissements: encaisMap[k] ?? 0, decaissements: decaisMap[k] ?? 0 });
     }

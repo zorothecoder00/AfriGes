@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma, PrioriteNotification } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere, creditPdvWhere } from "@/lib/authCaissier";
 import { getRPVSession } from "@/lib/authRPV";
 import { notifyRoles, notifyAdmins, auditLog } from "@/lib/notifications";
@@ -116,6 +117,8 @@ export async function GET(req: Request) {
       : pdvId
         ? { pointDeVenteId: pdvId }
         : { session: { caissierId: userId } };
+
+    masquerExercicesClos(cloturesWhere, "date", await debutDonneesVisibles());
 
     const [clotures, totalClotures] = await Promise.all([
       prisma.clotureCaisse.findMany({

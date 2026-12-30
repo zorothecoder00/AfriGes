@@ -13,6 +13,7 @@
 // Le "proxy" fourni (reste à payer par fournisseur) est clairement étiqueté
 // comme tel, jamais présenté comme un DPO au sens strict.
 import type { Prisma } from "@prisma/client";
+import { HORS_ECRITURE_CLOTURE } from "@/lib/comptabilite/etatsFinanciers";
 
 type TxClient = Prisma.TransactionClient;
 
@@ -107,7 +108,7 @@ export async function chargesParAxeAnalytique(
       sectionAnalytiqueId: { not: null },
       sectionAnalytique: { axe },
       compte: { type: "CHARGES" },
-      ecriture: { statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lte: dateFin } },
+      ecriture: { statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lte: dateFin }, ...HORS_ECRITURE_CLOTURE },
     },
     _sum: { debit: true, credit: true },
   });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getComptableSession, getComptablePdvId } from "@/lib/authComptable";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -112,8 +113,9 @@ export async function GET(req: NextRequest) {
     const dateDebutParam = searchParams.get("dateDebut");
 
     const dateFin   = dateFinParam   ? new Date(dateFinParam)   : new Date();
-    const dateDebut = dateDebutParam ? new Date(dateDebutParam) : new Date(dateFin);
-    if (!dateDebutParam) dateDebut.setDate(dateDebut.getDate() - 30);
+    const debutDemande = dateDebutParam ? new Date(dateDebutParam) : new Date(dateFin);
+    if (!dateDebutParam) debutDemande.setDate(debutDemande.getDate() - 30);
+    const dateDebut = bornerDebut(debutDemande, await debutDonneesVisibles());
     dateFin.setHours(23, 59, 59, 999);
 
     // ── Filtre PDV ─────────────────────────────────────────────────────────────

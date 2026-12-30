@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getComptableLectureSession } from "@/lib/authComptable";
 import { getSeuilApprobationN2Decaissement } from "@/lib/parametresDocuments";
 
@@ -29,7 +30,10 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const now = new Date();
-    const debut = searchParams.get("dateDebut") ? new Date(searchParams.get("dateDebut")!) : new Date(now.getFullYear(), 0, 1);
+    const debut = bornerDebut(
+      searchParams.get("dateDebut") ? new Date(searchParams.get("dateDebut")!) : new Date(now.getFullYear(), 0, 1),
+      await debutDonneesVisibles(),
+    );
     const finBrute = searchParams.get("dateFin") ? new Date(searchParams.get("dateFin")!) : now;
     const fin = new Date(finBrute); fin.setHours(23, 59, 59, 999);
     const pdvId = searchParams.get("pointDeVenteId") ? Number(searchParams.get("pointDeVenteId")) : null;

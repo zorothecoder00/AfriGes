@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere } from "@/lib/authCaissier";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -69,6 +70,8 @@ export async function GET(req: NextRequest) {
         ? { souscription: { AND: souscriptionAndConditions } }
         : {}),
     };
+
+    masquerExercicesClos(where, "datePaiement", await debutDonneesVisibles(), ["EN_ATTENTE"]);
 
     const [versements, total] = await Promise.all([
       prisma.versementPack.findMany({

@@ -25,6 +25,8 @@ export interface EtatPreCloture {
   items: ItemPreCloture[];
   peutCloturer: boolean;
   resultatNetPrevisionnel: number;
+  /** Écritures en brouillon/à contrôler : la clôture exige alors un accord explicite. */
+  nbNonValidees: number;
 }
 
 export async function verifierPreCloture(tx: TxClient, annee: number, userId: number = 0): Promise<EtatPreCloture> {
@@ -36,9 +38,30 @@ export async function verifierPreCloture(tx: TxClient, annee: number, userId: nu
   items.push({
     cle: "exercice_statut",
     label: "Statut de l'exercice",
-    ok: !!exercice && exercice.statut !== "CLOTURE",
+    ok: !!exercice && exercice.statut !== "CLOTURE" && exercice.statut !== "ARCHIVE",
     bloquant: true,
-    detail: !exercice ? "Exercice non ouvert" : exercice.statut === "CLOTURE" ? "Déjà clôturé" : `Ouvert (${exercice.statut})`,
+    detail: !exercice ? "Exercice non ouvert" : exercice.statut === "CLOTURE" || exercice.statut === "ARCHIVE" ? "Déjà clôturé" : `Ouvert (${exercice.statut})`,
+  });
+
+  const termine = new Date() > dateFin;
+  items.push({
+    cle: "periode_terminee",
+    label: "Année terminée",
+    ok: termine,
+    bloquant: true,
+    detail: termine ? "Oui" : `Clôture possible à partir du 01/01/${annee + 1}, pour ne perdre aucune opération de fin d'année`,
+  });
+
+  const anterieurs = await tx.exerciceComptable.findMany({
+    where: { annee: { lt: annee }, statut: { notIn: ["CLOTURE", "ARCHIVE"] } },
+    select: { annee: true }, orderBy: { annee: "asc" },
+  });
+  items.push({
+    cle: "exercices_anterieurs",
+    label: "Exercices précédents clôturés",
+    ok: anterieurs.length === 0,
+    bloquant: true,
+    detail: anterieurs.length === 0 ? "Aucun en attente" : `À clôturer d'abord : ${anterieurs.map((e) => e.annee).join(", ")}`,
   });
 
   // CDC §40 — mêmes contrôles que ceux qui bloqueraient réellement la clôture.
@@ -207,5 +230,5 @@ export async function verifierPreCloture(tx: TxClient, annee: number, userId: nu
   const { resultatNet } = await genererCompteResultat(tx, dateDebut, dateFin);
 
   const peutCloturer = items.filter((i) => i.bloquant).every((i) => i.ok);
-  return { items, peutCloturer, resultatNetPrevisionnel: resultatNet };
+  return { items, peutCloturer, resultatNetPrevisionnel: resultatNet, nbNonValidees };
 }

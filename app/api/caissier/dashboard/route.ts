@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getCaissierSession, getCaissierPdvId, souscriptionPdvWhere, creditPdvWhere } from "@/lib/authCaissier";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest) {
     const pdvId   = (isAdmin && !viewAs) ? null : await getCaissierPdvId(effectiveUserId);
 
     const now = new Date();
+    const borne = await debutDonneesVisibles();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     const endOfDay   = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
@@ -155,11 +157,14 @@ export async function GET(req: NextRequest) {
 
       // Dernière clôture du PDV/caissier
       prisma.clotureCaisse.findFirst({
-        where: (isAdmin && !viewAs)
-          ? {}
-          : pdvId
-            ? { pointDeVenteId: pdvId }
-            : { session: { caissierId: effectiveUserId } },
+        where: {
+          ...((isAdmin && !viewAs)
+            ? {}
+            : pdvId
+              ? { pointDeVenteId: pdvId }
+              : { session: { caissierId: effectiveUserId } }),
+          ...(borne && { date: { gte: borne } }),
+        },
         orderBy: { date: "desc" },
       }),
 

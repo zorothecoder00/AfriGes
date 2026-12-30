@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getRPVSession } from "@/lib/authRPV";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -66,9 +67,10 @@ export async function GET(req: NextRequest) {
     });
 
     // ── Performances 30 derniers jours ────────────────────────────────────────
-    const depuis30j = new Date();
-    depuis30j.setDate(depuis30j.getDate() - 30);
-    depuis30j.setHours(0, 0, 0, 0);
+    const debut30j = new Date();
+    debut30j.setDate(debut30j.getDate() - 30);
+    debut30j.setHours(0, 0, 0, 0);
+    const depuis30j = bornerDebut(debut30j, await debutDonneesVisibles());
 
     const rolesVendeurs = ["CAISSIER", "AGENT_TERRAIN", "COMMERCIAL", "RESPONSABLE_VENTE_CREDIT"];
 

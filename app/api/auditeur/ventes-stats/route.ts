@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getAuditeurInterneSession } from "@/lib/authAuditeurInterne";
 
 /**
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
     const pdvId = pdvIdParam ? Number(pdvIdParam) : null;
 
     const now = new Date();
-    const since = new Date(now.getTime() - period * 24 * 60 * 60 * 1000);
+    const since = bornerDebut(new Date(now.getTime() - period * 24 * 60 * 60 * 1000), await debutDonneesVisibles());
 
     // Filtres PDV (optionnel)
     const pdvVersFilter      = pdvId ? { souscription: { client: { pointDeVenteId: pdvId } } } : {};

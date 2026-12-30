@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 import { getAdminSession } from "@/lib/authAdmin";
 
 /**
@@ -36,6 +37,8 @@ export async function GET(req: Request) {
           }
         : {}),
     };
+
+    masquerExercicesClos(where, "dateCollecte", await debutDonneesVisibles(), ["EN_COURS"]);
 
     const [collectes, total] = await Promise.all([
       prisma.collecteJournaliere.findMany({

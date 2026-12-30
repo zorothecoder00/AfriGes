@@ -4,6 +4,7 @@
 // Le "réalisé" ne compte que les écritures VALIDE/CLOTURE — jamais un brouillon
 // non contrôlé — dans le sens naturel du compte (débiteur ou créditeur).
 import type { Prisma } from "@prisma/client";
+import { HORS_ECRITURE_CLOTURE } from "@/lib/comptabilite/etatsFinanciers";
 
 type TxClient = Prisma.TransactionClient;
 
@@ -23,7 +24,7 @@ export async function calculerRealiseCompte(
       ...(params.sectionAnalytiqueId != null && { sectionAnalytiqueId: params.sectionAnalytiqueId }),
       ...(params.pointDeVenteId != null && { pointDeVenteId: params.pointDeVenteId }),
       ...(params.produitId != null && { produitId: params.produitId }),
-      ecriture: { statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lt: dateFin } },
+      ecriture: { statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lt: dateFin }, ...HORS_ECRITURE_CLOTURE },
     },
     _sum: { debit: true, credit: true },
   });

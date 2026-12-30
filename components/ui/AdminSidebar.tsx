@@ -9,7 +9,7 @@ import {
   ClipboardCheck, BarChart2, UserCog, Network, Target, Shield, Lock, Megaphone,
   ChevronsLeft, ChevronsRight, LayoutGrid, Inbox, Boxes, Route,
   ClipboardList,
-  ScanLine,
+  ScanLine, CalendarCheck,
 } from "lucide-react";
 import { useT } from "@/contexts/AppSettingsContext";
 import { useApi } from "@/hooks/useApi";
@@ -132,6 +132,7 @@ export default function AdminSidebar({
         { href: "/dashboard/admin/centre-commandement", label: t("nav_centre_commandement"), icon: <LayoutGrid size={18} /> },
         { href: "/dashboard/admin/controle-commercial", label: t("nav_controle_commercial"), icon: <BarChart2 size={18} /> },
         { href: "/dashboard/admin/reclamations", label: t("nav_reclamations"), icon: <Inbox size={18} /> },
+        { href: "/dashboard/admin/cloture-annuelle", label: t("nav_cloture_annuelle"), icon: <CalendarCheck size={18} /> },
       ],
     },
     {

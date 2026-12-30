@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { refusSiAnneeMasquee } from "@/lib/exerciceMasque";
 import { getComptableSession, getComptablePdvId } from "@/lib/authComptable";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -37,6 +38,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const currentYear = new Date().getFullYear();
     const annee    = Math.min(currentYear, Math.max(2020, Number(searchParams.get("annee") ?? currentYear)));
+    const refus = await refusSiAnneeMasquee(annee);
+    if (refus) return NextResponse.json({ error: refus }, { status: 403 });
     const yearStart = new Date(annee, 0, 1);
     const yearEnd   = new Date(annee, 11, 31, 23, 59, 59, 999);
 

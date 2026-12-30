@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 import { getComptableSession, getComptablePdvId } from "@/lib/authComptable";
 import { requirePermission, journalAutorise } from "@/lib/permissions";
 import { genererReferenceEcriture, periodeClôturée, dateHorsExercice, journalValide } from "@/lib/comptabilite/moteur";
@@ -48,6 +49,8 @@ export async function GET(req: Request) {
       // le concernent (au moins une ligne dans son PDV — filtre inclusif).
       ...(pdvId !== null && { lignes: { some: { pointDeVenteId: pdvId } } }),
     };
+
+    masquerExercicesClos(where, "date", await debutDonneesVisibles());
 
     const [ecritures, total] = await Promise.all([
       prisma.ecritureComptable.findMany({

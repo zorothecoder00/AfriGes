@@ -16,6 +16,13 @@ type TxClient = Prisma.TransactionClient;
 
 export interface LigneEtatFinancier { compteNumero: string; libelle: string; montant: number }
 
+/**
+ * Écriture qui solde les charges/produits vers 131/132 (lib/comptabilite/exercice.ts).
+ * À exclure de toute lecture de charges/produits par période : incluse, elle ramène à
+ * zéro le compte de résultat d'un exercice clôturé.
+ */
+export const HORS_ECRITURE_CLOTURE = { NOT: { reference: { startsWith: "SYNC-CLOTURE-" } } };
+
 interface CompteSolde {
   numero: string; libelle: string; classe: number; type: string; sens: string; solde: number;
 }
@@ -28,7 +35,7 @@ interface CompteSolde {
  * consolidation. Inclure `null` dans le tableau matche aussi les écritures sans
  * société explicite (convention "société principale implicite" du moteur).
  */
-async function soldesParCompte(tx: TxClient, dateDebut: Date | null, dateFin: Date, societeIds?: (number | null)[]): Promise<Map<number, CompteSolde>> {
+async function soldesParCompte(tx: TxClient, dateDebut: Date | null, dateFin: Date, societeIds?: (number | null)[], horsCloture = false): Promise<Map<number, CompteSolde>> {
   const comptes = await tx.compteComptable.findMany({
     where: { actif: true },
     select: { id: true, numero: true, libelle: true, classe: true, type: true, sens: true },
@@ -43,6 +50,7 @@ async function soldesParCompte(tx: TxClient, dateDebut: Date | null, dateFin: Da
       ecriture: {
         statut: { in: ["VALIDE", "CLOTURE"] },
         date: { ...(dateDebut ? { gte: dateDebut } : {}), lte: dateFin },
+        ...(horsCloture && HORS_ECRITURE_CLOTURE),
         ...(societeIds != null && {
           OR: [
             ...(idsNonNuls.length ? [{ societeId: { in: idsNonNuls } }] : []),
@@ -118,7 +126,7 @@ export async function genererBilan(tx: TxClient, dateFin: Date, societeIds?: (nu
 
 /** Compte de résultat (Produits/Charges) sur [dateDebut, dateFin] (CDC §37). */
 export async function genererCompteResultat(tx: TxClient, dateDebut: Date, dateFin: Date, societeIds?: (number | null)[]) {
-  const soldes = await soldesParCompte(tx, dateDebut, dateFin, societeIds);
+  const soldes = await soldesParCompte(tx, dateDebut, dateFin, societeIds, true);
   const produits: LigneEtatFinancier[] = [];
   const charges: LigneEtatFinancier[] = [];
 
@@ -277,10 +285,17 @@ export async function genererTableauFluxDetaille(tx: TxClient, dateDebut: Date, 
 
   // Financement : variation des capitaux propres (classe 1, hors résultat — non
   // encore affecté en cours d'exercice) et des emprunts (classe 16), sur la période.
+  // Clôture et report à nouveau exclus : le résultat est déjà compté dans la CAFG.
   const [mouvementsCapitaux, mouvementsEmprunts] = await Promise.all([
     tx.ligneEcriture.groupBy({
       by: ["compteId"],
-      where: { compte: { classe: 1 }, ecriture: { statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lte: dateFin } } },
+      where: {
+        compte: { classe: 1 },
+        ecriture: {
+          statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lte: dateFin },
+          AND: [HORS_ECRITURE_CLOTURE, { NOT: { reference: { startsWith: "SYNC-REPORT-" } } }],
+        },
+      },
       _sum: { debit: true, credit: true },
     }),
     tx.ligneEcriture.groupBy({
@@ -325,7 +340,7 @@ export async function genererResultatParPointDeVente(tx: TxClient, dateDebut: Da
     by: ["pointDeVenteId", "compteId"],
     where: {
       compte: { classe: { in: [6, 7] } },
-      ecriture: { statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lte: dateFin } },
+      ecriture: { statut: { in: ["VALIDE", "CLOTURE"] }, date: { gte: dateDebut, lte: dateFin }, ...HORS_ECRITURE_CLOTURE },
     },
     _sum: { debit: true, credit: true },
   });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getRPVSession } from "@/lib/authRPV";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -24,10 +25,13 @@ export async function GET(req: NextRequest) {
     const now          = new Date();
     const startOfDay   = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     const endOfDay     = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-    const startOfWeek  = new Date(now); startOfWeek.setDate(now.getDate() - 6); startOfWeek.setHours(0, 0, 0, 0);
+    const borne        = await debutDonneesVisibles();
+    const il6j         = new Date(now); il6j.setDate(now.getDate() - 6); il6j.setHours(0, 0, 0, 0);
+    const startOfWeek  = bornerDebut(il6j, borne);
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const il7j         = new Date(now); il7j.setDate(now.getDate() - 7);
-    const il30j        = new Date(now); il30j.setDate(now.getDate() - 30);
+    const debut30j     = new Date(now); debut30j.setDate(now.getDate() - 30);
+    const il30j        = bornerDebut(debut30j, borne);
 
     // Filtre commun VersementPack → clients du PDV
     const versementWhere = { souscription: { client: { pointDeVenteId: pdv.id } }, statut: "PAYE" } as const;

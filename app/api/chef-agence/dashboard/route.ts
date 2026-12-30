@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getChefAgenceSession, getChefAgencePdvIds } from "@/lib/authChefAgence";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     const now          = new Date();
     const startOfDay   = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     const endOfDay     = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-    const il30j        = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const il30j        = bornerDebut(new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000), await debutDonneesVisibles());
     const il7j         = new Date(now.getTime() - 7  * 24 * 60 * 60 * 1000);
 
     const pdvFilter        = pdvIds ? { id: { in: pdvIds } } : {};

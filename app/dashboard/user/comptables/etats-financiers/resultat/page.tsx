@@ -20,7 +20,7 @@ const COLONNES_CR: XlsxColumn<Record<string, any>>[] = [
 
 export default function CompteResultatPage() {
   const [annee, setAnnee] = useState(() => String(new Date().getFullYear()));
-  const { data, loading } = useApi<EtatsFinanciersReelsResponse>(`/api/comptable/etats-financiers-reels?annee=${annee}`);
+  const { data, loading, error } = useApi<EtatsFinanciersReelsResponse>(`/api/comptable/etats-financiers-reels?annee=${annee}`);
   const cr = data?.data.compteResultat;
   const parPdv = data?.data.resultatParPointDeVente ?? [];
 
@@ -59,6 +59,8 @@ export default function CompteResultatPage() {
 
       {loading ? (
         <div className="flex items-center justify-center p-12"><div className="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" /></div>
+      ) : error ? (
+        <p className="p-6 bg-white rounded-2xl border border-slate-200 text-sm text-slate-600">{error}</p>
       ) : cr && (
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/60 max-w-2xl">
           <h4 className="font-semibold text-slate-800 mb-3">Compte de résultat {annee}</h4>

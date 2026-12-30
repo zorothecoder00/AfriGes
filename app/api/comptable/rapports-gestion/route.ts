@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getComptableSession } from "@/lib/authComptable";
 import { genererRapportsGestion } from "@/lib/comptabilite/rapportsGestion";
 
@@ -18,7 +19,10 @@ export async function GET(req: NextRequest) {
     const dateDebutStr = req.nextUrl.searchParams.get("dateDebut");
 
     const dateFin = dateFinStr ? new Date(dateFinStr + "T23:59:59") : now;
-    const dateDebut = dateDebutStr ? new Date(dateDebutStr) : new Date(dateFin.getFullYear(), dateFin.getMonth() - 1, dateFin.getDate());
+    const dateDebut = bornerDebut(
+      dateDebutStr ? new Date(dateDebutStr) : new Date(dateFin.getFullYear(), dateFin.getMonth() - 1, dateFin.getDate()),
+      await debutDonneesVisibles(),
+    );
 
     const data = await genererRapportsGestion(prisma, dateDebut, dateFin);
     return NextResponse.json({ data, periode: { debut: dateDebut.toISOString(), fin: dateFin.toISOString() } });

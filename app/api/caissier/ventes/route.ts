@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PrioriteNotification } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos, VENTES_EN_COURS } from "@/lib/exerciceMasque";
 import { getCaissierSession } from "@/lib/authCaissier";
 import { randomUUID } from "crypto";
 import { notifyRoles, auditLog } from "@/lib/notifications";
@@ -68,6 +69,8 @@ export async function GET(req: NextRequest) {
       { clientNom: { contains: search, mode: "insensitive" } },
       { client:    { nom: { contains: search, mode: "insensitive" } } },
     ];
+
+    masquerExercicesClos(where, "createdAt", await debutDonneesVisibles(), VENTES_EN_COURS);
 
     const [ventes, total] = await Promise.all([
       prisma.venteDirecte.findMany({

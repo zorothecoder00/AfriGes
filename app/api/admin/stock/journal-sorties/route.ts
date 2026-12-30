@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma, TypeSortieStock } from "@prisma/client";
 import { getAdminSession } from "@/lib/authAdmin";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 
 /**
  * Journal des sorties de stock (admin) — toutes les sorties, y compris celles qui
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
         { produit: { nom: { contains: q, mode: "insensitive" } } },
       ];
     }
+    masquerExercicesClos(base, "dateMouvement", await debutDonneesVisibles());
     const where: Prisma.MouvementStockWhereInput = typeSortie
       ? { ...base, typeSortie: typeSortie as TypeSortieStock }
       : base;

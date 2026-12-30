@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/authAdmin";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import {
   calculerPlage, type Periode,
   rapportVentes, rapportVentesParAgent, rapportVentesParProduit, rapportVentesParAgence,
@@ -26,7 +27,9 @@ export async function GET(req: Request) {
     if (isNaN(dateRef.getTime())) return NextResponse.json({ error: "Date invalide" }, { status: 400 });
     if (!["jour", "semaine", "mois"].includes(periode)) return NextResponse.json({ error: "Période invalide" }, { status: 400 });
 
-    const { debut, fin } = calculerPlage(periode, dateRef);
+    const plage = calculerPlage(periode, dateRef);
+    const fin = plage.fin;
+    const debut = bornerDebut(plage.debut, await debutDonneesVisibles());
     const f = { debut, fin, pointDeVenteId };
 
     const pdvs = await prisma.pointDeVente.findMany({ where: { actif: true }, select: { id: true, nom: true, code: true }, orderBy: { nom: "asc" } });

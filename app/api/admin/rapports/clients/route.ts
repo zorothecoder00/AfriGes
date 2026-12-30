@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { debutDonneesVisibles, engagementsVisibles } from "@/lib/exerciceMasque";
 import { getAdminSession } from '@/lib/authAdmin';
 
 /**
@@ -33,6 +34,7 @@ export async function GET(req: Request) {
     if (pdvId)   where.pointDeVenteId  = Number(pdvId);
     if (etat)    where.etat            = etat;
 
+    const borne = await debutDonneesVisibles();
     const clients = await prisma.client.findMany({
       where,
       select: {
@@ -50,9 +52,11 @@ export async function GET(req: Request) {
         agentTerrain: { select: { id: true, nom: true, prenom: true } },
         pointDeVente: { select: { id: true, nom: true, code: true } },
         souscriptionsPacks: {
+          where: engagementsVisibles(borne, 'montantRestant'),
           select: { montantTotal: true, montantVerse: true, montantRestant: true, statut: true },
         },
         creditsClients: {
+          where: engagementsVisibles(borne, 'soldeRestant'),
           select: { montantTotal: true, montantRembourse: true, soldeRestant: true, statut: true },
         },
       },

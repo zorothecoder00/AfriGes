@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos, VENTES_EN_COURS } from "@/lib/exerciceMasque";
 import { getRPVSession } from "@/lib/authRPV";
 
 /**
@@ -31,6 +32,8 @@ export async function GET(req: Request) {
     } else {
       where.statut = { in: ["BROUILLON", "CONFIRMEE", "LIVREE"] };
     }
+
+    masquerExercicesClos(where, "createdAt", await debutDonneesVisibles(), ["BROUILLON", ...VENTES_EN_COURS]);
 
     const [ventes, total] = await Promise.all([
       prisma.venteDirecte.findMany({

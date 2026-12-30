@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma, PrioriteNotification } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 import { getCaissierSession } from "@/lib/authCaissier";
 import { notifyAdminsEtComptables, auditLog } from "@/lib/notifications";
 import { ecritureOperationCaisse } from "@/lib/comptabilite/moteur";
@@ -44,6 +45,8 @@ export async function GET(req: Request) {
         lte: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
       };
     }
+
+    if (!sessionId) masquerExercicesClos(where, "createdAt", await debutDonneesVisibles());
 
     // Totaux du jour pour le périmètre du caissier
     const now        = new Date();

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 import { getAuthSession } from "@/lib/auth";
 import { getComptableSession } from "@/lib/authComptable";
 
@@ -20,8 +22,11 @@ export async function GET(req: Request) {
       ? (searchParams.get("agentId") ? Number(searchParams.get("agentId")) : undefined)
       : parseInt(session.user.id);
 
+    const where: Prisma.CollecteJournaliereWhereInput = { statut: { not: "ANNULEE" }, ...(agentId ? { agentId } : {}) };
+    masquerExercicesClos(where, "dateCollecte", await debutDonneesVisibles(), ["EN_COURS"]);
+
     const collectes = await prisma.collecteJournaliere.findMany({
-      where: { statut: { not: "ANNULEE" }, ...(agentId ? { agentId } : {}) },
+      where,
       orderBy: { dateCollecte: "desc" },
       take: limit,
       select: {

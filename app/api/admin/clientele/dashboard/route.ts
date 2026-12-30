@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { bornerDebut, debutDonneesVisibles, engagementsVisibles } from "@/lib/exerciceMasque";
 import { getAdminSession } from '@/lib/authAdmin';
 
 /**
@@ -14,7 +15,8 @@ export async function GET() {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const borne = await debutDonneesVisibles();
+    const sixMonthsAgo = bornerDebut(new Date(now.getFullYear(), now.getMonth() - 5, 1), borne);
 
     const [
       totalClients,
@@ -45,6 +47,7 @@ export async function GET() {
 
       // Toutes souscriptions — pour le taux de recouvrement global
       prisma.souscriptionPack.aggregate({
+        where: engagementsVisibles(borne, 'montantRestant'),
         _sum: { montantTotal: true, montantVerse: true },
       }),
 
@@ -86,7 +89,7 @@ export async function GET() {
       // ── Top agents par montant collecté ───────────────────────────────────────
       prisma.collecteJournaliere.groupBy({
         by:      ['agentId'],
-        where:   { statut: 'VALIDEE' },
+        where:   { statut: 'VALIDEE', ...(borne && { dateCollecte: { gte: borne } }) },
         _sum:    { montantCollecte: true },
         _count:  { id: true },
         orderBy: { _sum: { montantCollecte: 'desc' } },
@@ -151,6 +154,7 @@ export async function GET() {
     const evolutionMap: Record<string, { label: string; montant: number; nombre: number }> = {};
     for (let i = 5; i >= 0; i--) {
       const d   = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      if (d < sixMonthsAgo) continue; // exercice masqué
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       evolutionMap[key] = { label: `${MOIS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, montant: 0, nombre: 0 };
     }

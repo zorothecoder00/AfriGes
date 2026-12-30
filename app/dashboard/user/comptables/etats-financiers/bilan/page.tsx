@@ -23,7 +23,7 @@ const COLONNES_BILAN: XlsxColumn<Record<string, any>>[] = [
 
 export default function BilanPage() {
   const [annee, setAnnee] = useState(() => String(new Date().getFullYear()));
-  const { data, loading } = useApi<EtatsFinanciersReelsResponse>(`/api/comptable/etats-financiers-reels?annee=${annee}`);
+  const { data, loading, error } = useApi<EtatsFinanciersReelsResponse>(`/api/comptable/etats-financiers-reels?annee=${annee}`);
   const bilan = data?.data.bilan;
 
   async function handleExport() {
@@ -61,6 +61,8 @@ export default function BilanPage() {
 
       {loading ? (
         <div className="flex items-center justify-center p-12"><div className="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" /></div>
+      ) : error ? (
+        <p className="p-6 bg-white rounded-2xl border border-slate-200 text-sm text-slate-600">{error}</p>
       ) : bilan && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/60">

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getComptableLectureSession } from "@/lib/authComptable";
 import { genererKpisDashboard, genererGraphiquesDashboard, genererEcrituresAttente } from "@/lib/comptabilite/dashboardComptable";
 
@@ -17,7 +18,7 @@ export async function GET() {
 
     const [kpis, graphiques, ecrituresAttente] = await Promise.all([
       genererKpisDashboard(prisma),
-      genererGraphiquesDashboard(prisma),
+      genererGraphiquesDashboard(prisma, await debutDonneesVisibles()),
       genererEcrituresAttente(prisma),
     ]);
 

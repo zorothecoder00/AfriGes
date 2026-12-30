@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getChefAgenceSession, getChefAgencePdvIds } from "@/lib/authChefAgence";
 import { resolveViewAs } from "@/lib/viewAs";
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     const periodParam = Number(searchParams.get("period") ?? "30");
     const period = [7, 30, 90, 365].includes(periodParam) ? periodParam : 30;
 
-    const since = new Date(Date.now() - period * 24 * 60 * 60 * 1000);
+    const since = bornerDebut(new Date(Date.now() - period * 24 * 60 * 60 * 1000), await debutDonneesVisibles());
 
     const pdvFilter      = pdvIds ? { id: { in: pdvIds } } : {};
     const ventePdvFilter = pdvIds ? { pointDeVenteId: { in: pdvIds } } : {};

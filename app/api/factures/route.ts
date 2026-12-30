@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getAdminSession } from "@/lib/authAdmin";
 import { getCaissierSession } from "@/lib/authCaissier";
 import { getRPVSession } from "@/lib/authRPV";
@@ -202,6 +203,10 @@ export async function GET(req: NextRequest) {
     const where: any = {};
     if (type) where.type = type;
     if (pdvId) where.pointDeVenteId = pdvId;
+
+    // Exercices masqués : seules restent les factures d'un crédit encore dû.
+    const borne = await debutDonneesVisibles();
+    if (borne) where.OR = [{ createdAt: { gte: borne } }, { creditClient: { soldeRestant: { gt: 0 } } }];
 
     const [factures, total] = await Promise.all([
       prisma.factureVente.findMany({

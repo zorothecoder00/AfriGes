@@ -108,6 +108,20 @@ export async function PUT(req: Request, { params }: Ctx) {
       );
     }
 
+    // Exercice clôturé : son résultat est figé, une validation tardive le fausserait.
+    if (estValidationFinale) {
+      const exerciceClos = await prisma.exerciceComptable.findFirst({
+        where: { statut: { in: ["CLOTURE", "ARCHIVE"] }, dateDebut: { lte: existing.date }, dateFin: { gte: existing.date } },
+        select: { annee: true },
+      });
+      if (exerciceClos) {
+        return NextResponse.json(
+          { error: `L'exercice ${exerciceClos.annee} est clôturé : cette écriture ne peut plus y être validée` },
+          { status: 422 },
+        );
+      }
+    }
+
     // Si on fournit des lignes, valider l'équilibre
     if (lignes && Array.isArray(lignes)) {
       let totalDebit  = 0;

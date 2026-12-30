@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getComptableLectureSession } from "@/lib/authComptable";
 import { genererBalanceGenerale } from "@/lib/comptabilite/grandLivreBalance";
 
@@ -17,7 +18,10 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const now = new Date();
-    const dateDebut = searchParams.get("dateDebut") ? new Date(searchParams.get("dateDebut")!) : new Date(now.getFullYear(), 0, 1);
+    const dateDebut = bornerDebut(
+      searchParams.get("dateDebut") ? new Date(searchParams.get("dateDebut")!) : new Date(now.getFullYear(), 0, 1),
+      await debutDonneesVisibles(),
+    );
     const dateFin = searchParams.get("dateFin") ? new Date(`${searchParams.get("dateFin")}T23:59:59`) : now;
     const compteId = searchParams.get("compteId") ? Number(searchParams.get("compteId")) : undefined;
     const classe = searchParams.get("classe") ? Number(searchParams.get("classe")) : undefined;

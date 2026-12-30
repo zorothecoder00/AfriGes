@@ -1070,6 +1070,7 @@ export const translations = {
   nav_section_pilotage:    { fr: "Pilotage & documents",         en: "Steering & documents",    ar: "القيادة والمستندات",         es: "Pilotaje y documentos",           pt: "Pilotagem e documentos" },
   nav_centre_commandement: { fr: "Centre de commandement",       en: "Command center",          ar: "مركز القيادة",               es: "Centro de mando",                 pt: "Centro de comando" },
   nav_controle_commercial: { fr: "Contrôle commercial",          en: "Commercial control",      ar: "الرقابة التجارية",           es: "Control comercial",               pt: "Controle comercial" },
+  nav_cloture_annuelle:    { fr: "Clôture annuelle",             en: "Year-end closing",        ar: "الإقفال السنوي",             es: "Cierre anual",                    pt: "Encerramento anual" },
   nav_reclamations:        { fr: "Réclamations & retours",       en: "Complaints & returns",    ar: "الشكاوى والمرتجعات",         es: "Reclamaciones y devoluciones",    pt: "Reclamações e devoluções" },
   nav_bons_sortie:              { fr: "Bons de sortie",               en: "Stock outbound notes",     ar: "سندات الخروج",               es: "Notas de salida",                 pt: "Notas de saída" },
   nav_journal_sorties_stock:    { fr: "Journal des sorties",          en: "Stock outflow log",        ar: "سجل الخروج",                 es: "Registro de salidas",             pt: "Registro de saídas" },

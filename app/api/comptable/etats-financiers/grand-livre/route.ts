@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { bornerDebut, debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getComptableLectureSession } from "@/lib/authComptable";
 import { genererGrandLivreCompte } from "@/lib/comptabilite/grandLivreBalance";
 
@@ -17,7 +18,11 @@ export async function GET(req: Request) {
     const compteId = Number(searchParams.get("compteId"));
     if (!compteId) return NextResponse.json({ error: "compteId requis" }, { status: 400 });
 
-    const dateDebut = searchParams.get("dateDebut") ? new Date(searchParams.get("dateDebut")!) : null;
+    // Exercices masqués : repris en solde d'ouverture, sans leur détail.
+    const dateDebut = bornerDebut(
+      searchParams.get("dateDebut") ? new Date(searchParams.get("dateDebut")!) : null,
+      await debutDonneesVisibles(),
+    );
     const dateFin = searchParams.get("dateFin") ? new Date(`${searchParams.get("dateFin")}T23:59:59`) : null;
 
     // CDC §67 — pagination optionnelle : sans `page`, comportement historique

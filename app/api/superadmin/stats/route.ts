@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles } from "@/lib/exerciceMasque";
 import { getAdminSession } from "@/lib/authAdmin";
 
 export async function GET() {
@@ -7,6 +8,7 @@ export async function GET() {
     const session = await getAdminSession();
     if (!session) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
 
+    const borne = await debutDonneesVisibles();
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const since1h  = new Date(Date.now() -      60 * 60 * 1000);
 
@@ -29,7 +31,7 @@ export async function GET() {
       prisma.client.count(),
       prisma.pointDeVente.count({ where: { actif: true } }),
       prisma.venteDirecte.count({ where: { createdAt: { gte: since24h } } }),
-      prisma.venteDirecte.aggregate({ _sum: { montantTotal: true }, where: { statut: "CONFIRMEE" } }),
+      prisma.venteDirecte.aggregate({ _sum: { montantTotal: true }, where: { statut: "CONFIRMEE", ...(borne && { createdAt: { gte: borne } }) } }),
       prisma.produit.findMany({
         where: { stocks: { none: { quantite: { gt: 0 } } } },
         select: { id: true, nom: true },

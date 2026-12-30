@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { bornerDebut, debutDonneesVisibles, engagementsVisibles } from "@/lib/exerciceMasque";
 import { getAdminSession } from '@/lib/authAdmin';
 
 /**
@@ -21,12 +22,15 @@ export async function GET(req: Request) {
     const fin = dateFin ? new Date(new Date(dateFin).setHours(23, 59, 59, 999)) : undefined;
     const deb = dateDebut ? new Date(dateDebut) : undefined;
 
-    // Filtre générique par plage de dates (le champ varie selon le modèle)
-    function dateRange(field: string) {
-      if (!deb && !fin) return {};
+    const borne = await debutDonneesVisibles();
+
+    // Filtre générique par plage de dates (le champ varie selon le modèle).
+    // debut = null pour ne pas appliquer le masquage des exercices clos (clients, contrats en cours).
+    function dateRange(field: string, debut: Date | null = bornerDebut(deb, borne)) {
+      if (!debut && !fin) return {};
       return {
         [field]: {
-          ...(deb && { gte: deb }),
+          ...(debut && { gte: debut }),
           ...(fin && { lte: fin }),
         },
       };
@@ -53,14 +57,14 @@ export async function GET(req: Request) {
       // cohérent avec les autres colonnes : tout reflète la même plage de dates)
       prisma.client.groupBy({
         by:    ['agentTerrainId'],
-        where: { agentTerrainId: { in: userIds }, ...dateRange('createdAt') },
+        where: { agentTerrainId: { in: userIds }, ...dateRange('createdAt', deb ?? null) },
         _count: { id: true },
       }),
 
       // Souscriptions rattachées aux clients de l'agent (taux recouvrement),
       // sur la période si fournie
       prisma.souscriptionPack.findMany({
-        where: { client: { agentTerrainId: { in: userIds } }, ...dateRange('createdAt') },
+        where: { client: { agentTerrainId: { in: userIds } }, ...dateRange('createdAt', deb ?? null), ...engagementsVisibles(borne, 'montantRestant') },
         select: {
           montantTotal:   true,
           montantVerse:   true,

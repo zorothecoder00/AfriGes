@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
 import { getCaissierSession, getCaissierPdvId } from "@/lib/authCaissier";
 
 /**
@@ -23,11 +25,14 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const statut = searchParams.get("statut") || "EN_COURS";
 
+    const where: Prisma.CollecteJournaliereWhereInput = {
+      ...(pdvId ? { pointDeVenteId: pdvId } : {}),
+      statut: statut as "EN_COURS" | "VALIDEE" | "ANNULEE",
+    };
+    masquerExercicesClos(where, "dateCollecte", await debutDonneesVisibles(), ["EN_COURS"]);
+
     const collectes = await prisma.collecteJournaliere.findMany({
-      where: {
-        ...(pdvId ? { pointDeVenteId: pdvId } : {}),
-        statut: statut as "EN_COURS" | "VALIDEE" | "ANNULEE",
-      },
+      where,
       orderBy: { dateCollecte: "desc" },
       include: {
         agent: { select: { id: true, nom: true, prenom: true, telephone: true } },

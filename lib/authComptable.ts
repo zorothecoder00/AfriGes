@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getCaissierSession } from "@/lib/authCaissier";
 
 /**
  * Vérifie que l'utilisateur est un comptable (ou admin).
@@ -23,6 +24,15 @@ export async function getComptableSession() {
     return session;
   }
   return null;
+}
+
+/**
+ * Clôture annuelle : ouverte aux administrateurs, aux comptables et aux caissiers.
+ * N'ouvre QUE les routes d'exercices (liste, ouverture, contrôle préalable, clôture,
+ * consultation) — jamais le reste de la comptabilité.
+ */
+export async function getClotureExerciceSession() {
+  return (await getComptableSession()) ?? (await getCaissierSession());
 }
 
 /**

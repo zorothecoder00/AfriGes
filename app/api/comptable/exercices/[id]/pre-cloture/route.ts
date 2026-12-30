@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getComptableSession } from "@/lib/authComptable";
+import { getClotureExerciceSession } from "@/lib/authComptable";
 import { verifierPreCloture } from "@/lib/comptabilite/assistantCloture";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ id: string }> };
  */
 export async function GET(_req: Request, { params }: Ctx) {
   try {
-    const session = await getComptableSession();
+    const session = await getClotureExerciceSession();
     if (!session) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
 
     const { id } = await params;

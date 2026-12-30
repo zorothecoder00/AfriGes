@@ -6,7 +6,7 @@
 // lib/comptabilite/etatsFinanciers.ts dont ce fichier réutilise le bilan et le
 // compte de résultat plutôt que de recalculer une seconde fois les soldes.
 import type { Prisma } from "@prisma/client";
-import { genererBilan, genererCompteResultat } from "@/lib/comptabilite/etatsFinanciers";
+import { genererBilan, genererCompteResultat, HORS_ECRITURE_CLOTURE } from "@/lib/comptabilite/etatsFinanciers";
 import { genererEcrituresAttente, type EcritureAttente } from "@/lib/comptabilite/comptesAttente";
 import { controlerFacturesSansPaiement } from "@/lib/comptabilite/controles";
 
@@ -192,11 +192,14 @@ export interface GraphiquesDashboardComptable {
   };
 }
 
-export async function genererGraphiquesDashboard(tx: TxClient): Promise<GraphiquesDashboardComptable> {
+export async function genererGraphiquesDashboard(tx: TxClient, debutVisible: Date | null = null): Promise<GraphiquesDashboardComptable> {
   const now = new Date();
   const anneeActuelle = now.getFullYear();
   const anneePrecedente = anneeActuelle - 1;
-  const debutFenetre = new Date(anneePrecedente, 0, 1);
+  // Exercice clôturé masqué : la fenêtre démarre au premier jour visible (les soldes
+  // d'ouverture ci-dessous reprennent alors tout ce qui précède).
+  const debutNN1 = new Date(anneePrecedente, 0, 1);
+  const debutFenetre = debutVisible && debutVisible > debutNN1 ? debutVisible : debutNN1;
   const debutExercice = new Date(anneeActuelle, 0, 1);
 
   const [openingTreso, openingCreances, openingDettes, lignes] = await Promise.all([
@@ -214,7 +217,7 @@ export async function genererGraphiquesDashboard(tx: TxClient): Promise<Graphiqu
     }),
     tx.ligneEcriture.findMany({
       where: {
-        ecriture: { statut: { in: [...STATUTS_COMPTABILISES] }, date: { gte: debutFenetre, lte: now } },
+        ecriture: { statut: { in: [...STATUTS_COMPTABILISES] }, date: { gte: debutFenetre, lte: now }, ...HORS_ECRITURE_CLOTURE },
         OR: [
           { compte: { classe: 5 } },
           { compte: { classe: 6 } },
