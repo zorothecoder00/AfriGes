@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { MemberStatus, NiveauRisque, Prisma, PrioriteNotification, Role, StatutCredit } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerCreditsSoldes } from "@/lib/exerciceMasque";
 import { getRVCSession } from "@/lib/authRVC";
 import { montantJournalierArrondi } from "@/lib/echeancierCredit";
 import { chargerParametrageCC, preleverCompteCourant, extraireMetaRequete } from "@/lib/compteCourant";
@@ -55,6 +56,8 @@ export async function GET(req: Request) {
         ],
       }),
     };
+    // Recherche ciblée sur un client : son historique complet reste consultable.
+    if (!clientId) masquerCreditsSoldes(whereBase, await debutDonneesVisibles());
     const where: Prisma.CreditClientWhereInput = {
       ...whereBase,
       ...(statut && { statut }),

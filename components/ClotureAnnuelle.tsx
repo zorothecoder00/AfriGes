@@ -58,7 +58,7 @@ export default function ClotureAnnuelle({ actionsExercice }: {
       <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/60 text-sm text-slate-600 space-y-1.5">
         <p>
           Clôturer une année fige son bilan, son compte de résultat, ses gains et ses pertes, puis masque ses mouvements
-          des listes et des tableaux de bord. L&apos;exercice suivant s&apos;ouvre et ses compteurs repartent de zéro.
+          et ses crédits soldés des listes et des tableaux de bord. L&apos;exercice suivant s&apos;ouvre et ses compteurs repartent de zéro.
         </p>
         <p>
           Les crédits et packs en cours, le stock, les clients et les soldes de caisse et de banque sont repris dans le nouvel exercice.

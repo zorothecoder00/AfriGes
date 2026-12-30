@@ -99,7 +99,7 @@ de reconstruire le contexte à chaque session. Voir aussi `README.md` (stack/API
 - **Clôture annuelle** : `components/ClotureAnnuelle.tsx` (admin, caissier, comptable) + `/api/comptable/exercices/*`
   (`getClotureExerciceSession`). `cloturerExercice` fige la photo de l'année (`donneesCloture`), pose `masque=true` et ouvre
   l'exercice suivant. Tout nouvel écran qui liste ou cumule des mouvements datés doit appliquer `lib/exerciceMasque.ts`
-  (`bornerDebut` / `masquerExercicesClos`) ; ne jamais masquer ce qui reste dû ou en cours. Toute lecture des classes 6/7 par
+  (`bornerDebut` / `masquerExercicesClos` / `masquerCreditsSoldes` pour les listes de crédits, jamais la fiche client) ; ne jamais masquer ce qui reste dû ou en cours. Toute lecture des classes 6/7 par
   période doit exclure l'écriture de clôture (`HORS_ECRITURE_CLOTURE`). Seul un admin masque ou réaffiche.
 - **RBAC granulaire** : 6 actions (Lecture/Création/Modification/Validation/Export/Suppression
   logique) par rôle + override par utilisateur. Cœur + UI livrés ; **enforcement encore à brancher

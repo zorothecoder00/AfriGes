@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { withRollback } from "../helpers/rollback";
-import { createTestUser } from "../helpers/fixtures";
+import { createTestClient, createTestUser } from "../helpers/fixtures";
 import { creerEcriture } from "@/lib/comptabilite/moteur";
 import { archiverExercice, cloturerExercice, definirMasqueExercice, ouvrirExercice } from "@/lib/comptabilite/exercice";
 import { verifierPreCloture } from "@/lib/comptabilite/assistantCloture";
 import { genererBilan, genererCompteResultat } from "@/lib/comptabilite/etatsFinanciers";
 import type { PhotoExercice } from "@/lib/comptabilite/photoExerciceTypes";
-import { bornerDebut, engagementsVisibles, masquerExercicesClos } from "@/lib/exerciceMasque";
+import { bornerDebut, engagementsVisibles, masquerCreditsSoldes, masquerExercicesClos } from "@/lib/exerciceMasque";
 
 const DEBUT = new Date(2025, 0, 1);
 const FIN = new Date(2025, 11, 31, 23, 59, 59, 999);
@@ -131,6 +131,44 @@ describe("Masquage des listes", () => {
     expect(where).toEqual({
       OR: ["recherche"], createdAt: { lte: apres },
       AND: [{ a: 1 }, { OR: [{ createdAt: { gte: borne } }, { statut: { in: ["PAID"] } }] }],
+    });
+  });
+});
+
+describe("Masquage des crédits soldés", () => {
+  it("ne retire que les crédits soldés avant le premier jour visible", async () => {
+    await withRollback(async (tx) => {
+      const user = await createTestUser(tx);
+      const client = await createTestClient(tx);
+      const borne = new Date(2026, 0, 1);
+      const suffixe = Math.random().toString(36).slice(2, 8);
+      const credit = (nom: string, statut: "ACTIF" | "SOLDE", reste: number, createdAt: Date, paiements: [string, Date][] = []) =>
+        tx.creditClient.create({
+          data: {
+            reference: `${nom}-${suffixe}`, clientId: client.id, statut, montantTotal: 1000, soldeRestant: reste,
+            dureeJours: 1, dateDebut: createdAt, dateEcheanceFin: createdAt, montantJournalier: 1000,
+            creeParId: user.id, createdAt,
+            remboursements: { create: paiements.map(([st, dateRemboursement]) => ({ montant: 500, statut: st, dateRemboursement, enregistreParId: user.id })) },
+          },
+        });
+      const en2025 = new Date(2025, 5, 1), en2026 = new Date(2026, 1, 1);
+      await credit("SOLDE-2025", "SOLDE", 0, en2025, [["CONFIRME", en2025]]);
+      await credit("SOLDE-SANS-PAIEMENT", "SOLDE", 0, en2025);
+      await credit("SOLDE-REJET-2026", "SOLDE", 0, en2025, [["CONFIRME", en2025], ["REJETE", en2026]]);
+      await credit("SOLDE-EN-2026", "SOLDE", 0, en2025, [["CONFIRME", en2025], ["CONFIRME", en2026]]);
+      await credit("A-CONFIRMER", "SOLDE", 0, en2025, [["EN_ATTENTE_CAISSIER", en2025]]);
+      await credit("RESTE-DU", "SOLDE", 100, en2025, [["CONFIRME", en2025]]);
+      await credit("EN-COURS", "ACTIF", 1000, en2025);
+      await credit("ACCORDE-2026", "SOLDE", 0, en2026);
+
+      const lister = async (b: Date | null) => {
+        const where = { clientId: client.id };
+        masquerCreditsSoldes(where, b);
+        return (await tx.creditClient.findMany({ where, select: { reference: true } }))
+          .map((c) => c.reference.replace(`-${suffixe}`, "")).sort();
+      };
+      expect(await lister(borne)).toEqual(["A-CONFIRMER", "ACCORDE-2026", "EN-COURS", "RESTE-DU", "SOLDE-EN-2026"]);
+      expect(await lister(null)).toHaveLength(8);
     });
   });
 });

@@ -48,6 +48,32 @@ export function masquerExercicesClos(where: object, champ: string, borne: Date |
   w.AND = [...existant, enCours.length ? { OR: [depuis, { statut: { in: enCours } }] } : depuis];
 }
 
+/**
+ * Masque, sur place, les crédits soldés pendant un exercice masqué (dernier paiement avant
+ * le premier jour visible). Restent visibles : un reste dû, un paiement à confirmer, un
+ * crédit accordé ou soldé depuis. À réserver aux listes : la fiche client garde tout l'historique.
+ */
+export function masquerCreditsSoldes(where: object, borne: Date | null): void {
+  if (!borne) return;
+  const w = where as { AND?: unknown };
+  const existant = w.AND === undefined ? [] : Array.isArray(w.AND) ? w.AND : [w.AND];
+  w.AND = [...existant, {
+    NOT: {
+      statut: "SOLDE",
+      soldeRestant: { lte: 0 },
+      createdAt: { lt: borne },
+      remboursements: {
+        none: {
+          OR: [
+            { statut: "EN_ATTENTE_CAISSIER" },
+            { statut: "CONFIRME", dateRemboursement: { gte: borne } },
+          ],
+        },
+      },
+    },
+  }];
+}
+
 /** Message à renvoyer si l'année demandée est masquée, sinon null. */
 export async function refusSiAnneeMasquee(annee: number): Promise<string | null> {
   const borne = await debutDonneesVisibles();

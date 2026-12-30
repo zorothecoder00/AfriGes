@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerCreditsSoldes } from "@/lib/exerciceMasque";
 import { getRVCSession } from "@/lib/authRVC";
 import { montantJournalierArrondi } from "@/lib/echeancierCredit";
 import { MemberStatus, NiveauRisque, Prisma, StatutCredit, PrioriteNotification } from "@prisma/client";
@@ -56,6 +57,7 @@ export async function GET(req: Request) {
         ],
       }),
     };
+    masquerCreditsSoldes(whereBase, await debutDonneesVisibles());
     const where: Prisma.CreditClientWhereInput = {
       ...whereBase,
       ...(statut && { statut }),

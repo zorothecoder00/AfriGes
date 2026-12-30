@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma, StatutCredit } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerCreditsSoldes } from "@/lib/exerciceMasque";
 import { getRPVSession } from "@/lib/authRPV";
 import { resolveUserPdvs } from "@/lib/userPdv";
 import { conditionsNomPrenom } from "@/lib/clientNameSearch";
@@ -40,6 +41,8 @@ export async function GET(req: Request) {
         ],
       }),
     };
+
+    masquerCreditsSoldes(where, await debutDonneesVisibles());
 
     const [credits, total] = await Promise.all([
       prisma.creditClient.findMany({

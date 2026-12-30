@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { debutDonneesVisibles, masquerCreditsSoldes } from "@/lib/exerciceMasque";
 import { getAgentTerrainSession } from "@/lib/authAgentTerrain";
 import { montantJournalierArrondi } from "@/lib/echeancierCredit";
 import { tariferLigne } from "@/lib/venteTarification";
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
         client: { agentTerrainId: agentId },
       };
       if (statut && statut !== "all") where.statut = statut;
+      masquerCreditsSoldes(where, await debutDonneesVisibles());
 
       const credits = await prisma.creditClient.findMany({
         where,
